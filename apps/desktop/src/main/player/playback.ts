@@ -46,7 +46,7 @@ import { ServerStatusError } from "../../shared/errors";
 import { initialControls, menuRows, parsePlayerAction, step } from "./controls";
 import type { Command, ControlsInput, ControlsState } from "./controls";
 import { deliveryOf, fileStreams } from "./fidelity-input";
-import { watchFidelity } from "./fidelity-watch";
+import { routeMpvLog, watchFidelity } from "./fidelity-watch";
 import type { FidelityWatch } from "./fidelity-watch";
 import { inputConf } from "./input-conf";
 import { OVERLAY_HEIGHT, OVERLAY_WIDTH, renderControls } from "./overlay";
@@ -790,12 +790,18 @@ const run = async (mpv: MpvClient, context: RunContext): Promise<Playback> => {
       certificateRejected = true;
     }
 
-    if (log.data.prefix.startsWith("ao")) {
+    const route = routeMpvLog(log.data);
+
+    if (route === "audioOutput") {
       watch?.audioOutputWarning();
     }
 
-    if (log.data.prefix.startsWith("vo") && log.data.level !== "warn") {
+    if (route === "renderer") {
       watch?.rendererError();
+    }
+
+    if (route === "enhancementLayer") {
+      watch?.enhancementLayerWarning();
     }
   });
   await mpv.command("request_log_messages", "warn");

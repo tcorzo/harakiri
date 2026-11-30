@@ -39,6 +39,8 @@ export interface FidelityWatch {
   audioOutputWarning: () => void;
   /** Call on each error mpv logs about its video output (`vo/…`). */
   rendererError: () => void;
+  /** Call on each warning or error mpv logs about the Dolby Vision enhancement layer. */
+  enhancementLayerWarning: () => void;
   /** Starts sampling; call once the file has loaded. Warnings before it still count. */
   start: () => void;
   /** One look at mpv; the interval calls it, and tests call it directly. */
@@ -66,8 +68,58 @@ const OsdDimensions = z.object({ w: z.number(), h: z.number() });
 const VideoParams = z.object({ dw: z.number(), dh: z.number() });
 
 const TrackList = z.array(
-  z.object({ id: z.number(), type: z.string(), albumart: z.boolean().optional() })
+  z.object({
+    id: z.number(),
+    type: z.string(),
+    albumart: z.boolean().optional(),
+    // A Dolby Vision enhancement layer, listed with `--show-dependent-tracks=yes`.
+    dependent: z.boolean().optional(),
+  })
 );
+
+/** The render passes of the last frame; `fresh` is empty while no new frame was drawn. */
+const VoPasses = z.object({ fresh: z.array(z.object({ desc: z.string() })) });
+
+/** libplacebo names the pass that composes the enhancement layer after it. */
+const LAYER_PASS = "enhancement layer";
+
+/** Frames drawn without the composing pass before the layer is judged not to be composed. */
+const LAYER_WINDOW = 10;
+
+/** What mpv logs when the enhancement layer does not reach the picture. */
+const LAYER_LINES = [
+  "'dovi_split' BSF not available in libavcodec; rendering base layer only.",
+  "Failed to set up enhancement-layer decoder; rendering base layer only.",
+  "Failed to set up enhancement-layer pairing.",
+  "Failed setting up enhancement layer; rendering base layer only.",
+  "Failed sampling enhancement layer; falling back to base-layer-only rendering",
+];
+
+export interface MpvLog {
+  readonly prefix: string;
+  readonly level: string;
+  readonly text: string;
+}
+
+/** Which watcher call a line mpv logs belongs to, or null for none. */
+export const routeMpvLog = (
+  log: MpvLog
+): "audioOutput" | "renderer" | "enhancementLayer" | null => {
+  // libplacebo's enhancement-layer error is a `vo` error, but the renderer itself still works.
+  if (LAYER_LINES.some((line) => log.text.includes(line))) {
+    return "enhancementLayer";
+  }
+
+  if (log.prefix.startsWith("ao")) {
+    return "audioOutput";
+  }
+
+  if (log.prefix.startsWith("vo") && log.level !== "warn") {
+    return "renderer";
+  }
+
+  return null;
+};
 
 const HDR_GAMMAS = new Set(["pq", "hlg"]);
 
@@ -106,6 +158,16 @@ export const watchFidelity = (
   // to the last moment something was playing.
   let lastHealthy: number | undefined;
 
+  // A server transcode plays its own picture, which never carries the layer.
+  const playedPicture =
+    initial.delivery.kind === "direct" ? initial.picture : initial.delivery.picture;
+
+  const expectsLayer = playedPicture?.enhancementLayer === true;
+
+  let layerWarnings = 0;
+  let layerFrames = 0;
+  let layerJudged = false;
+
   const apply = async (action: Action, reselect: boolean): Promise<void> => {
     await match(action)
       .with({ kind: "setBitstream" }, async ({ codecs }) => {
@@ -123,9 +185,14 @@ export const watchFidelity = (
         await mpv.setProperty("gpu-api", api);
         await mpv.setProperty("vo", vo);
         // mpv drops the video track when its output fails, and `vid=auto` does not bring it back
-        // mid-file: the track is selected again by id, which opens the new renderer.
+        // mid-file: the track is selected again by id, which opens the new renderer. The
+        // enhancement layer is a video track of its own, which mpv pairs with the base layer.
         const tracks = await optional(mpv, "track-list", TrackList);
-        const video = tracks?.find((track) => track.type === "video" && track.albumart !== true);
+
+        const video = tracks?.find(
+          (track) => track.type === "video" && track.albumart !== true && track.dependent !== true
+        );
+
         await mpv.setProperty("vid", video?.id ?? "auto");
       })
       .exhaustive();
@@ -221,6 +288,9 @@ export const watchFidelity = (
       settling = RENDERER_SETTLE;
       display = undefined;
       sentSize = undefined;
+      layerWarnings = 0;
+      layerFrames = 0;
+      layerJudged = false;
       await learn({ kind: "rendererFailed" }, true);
 
       return;
@@ -243,7 +313,60 @@ export const watchFidelity = (
       await learn({ kind: "displayTarget", hdr }, false);
     }
 
+    await sampleEnhancementLayer(vo);
     await sampleOutputSize();
+  };
+
+  /**
+   * One composing pass shows the layer reaches the picture. A window of frames without one means
+   * mpv either found no layer to compose (it lists one in `track-list`) or lost it on the way.
+   */
+  const sampleEnhancementLayer = async (vo: string): Promise<void> => {
+    if (!expectsLayer) {
+      return;
+    }
+
+    if (layerWarnings > 0) {
+      layerWarnings = 0;
+      layerJudged = true;
+      await learn({ kind: "enhancementLayer", layer: "dropped" }, false);
+
+      return;
+    }
+
+    // Only gpu-next composes the layer, and the engine already counts it lost on the others.
+    if (layerJudged || vo !== "gpu-next") {
+      return;
+    }
+
+    const passes = await optional(mpv, "vo-passes", VoPasses);
+
+    if (passes === undefined || passes.fresh.length === 0) {
+      return;
+    }
+
+    if (passes.fresh.some((pass) => pass.desc.includes(LAYER_PASS))) {
+      layerJudged = true;
+      await learn({ kind: "enhancementLayer", layer: "applied" }, false);
+
+      return;
+    }
+
+    layerFrames += 1;
+
+    if (layerFrames < LAYER_WINDOW) {
+      return;
+    }
+
+    const tracks = await optional(mpv, "track-list", TrackList);
+
+    if (tracks === undefined) {
+      return;
+    }
+
+    layerJudged = true;
+    const listed = tracks.some((track) => track.type === "video" && track.dependent === true);
+    await learn({ kind: "enhancementLayer", layer: listed ? "none" : "dropped" }, false);
   };
 
   /** The output is 0×0 until its window is up; only a real size is judged against the picture. */
@@ -298,6 +421,9 @@ export const watchFidelity = (
     },
     rendererError: () => {
       rendererErrors += 1;
+    },
+    enhancementLayerWarning: () => {
+      layerWarnings += 1;
     },
     start: () => {
       timer ??= setInterval(() => {
