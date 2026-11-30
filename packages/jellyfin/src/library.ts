@@ -51,6 +51,12 @@ const SECTION_ITEMS = 20;
 const POSTER: ImageType[] = ["Primary"];
 const LANDSCAPE: ImageType[] = ["Primary", "Thumb", "Backdrop"];
 
+// The stage's lists: every image a card, a carousel slide or a title page may draw, and the
+// original title and sort name it shows and orders by.
+const STAGE_IMAGES: ImageType[] = ["Primary", "Backdrop", "Logo", "Thumb"];
+const STAGE_FIELDS: ItemFields[] = ["Overview", "OriginalTitle", "SortName"];
+const listed = { enableImageTypes: STAGE_IMAGES, imageTypeLimit: 1, fields: STAGE_FIELDS };
+
 /** Every library query key starts with this, so sign-out can drop them all at once. */
 export const libraryRootKey = ({ client, userId }: LibraryContext) =>
   ["jellyfin", client.getConfig().baseUrl ?? "", userId] as const;
@@ -141,9 +147,8 @@ export const latestQuery = (ctx: LibraryContext) =>
         query: {
           userId: ctx.userId,
           includeItemTypes: ["Movie", "Series"],
-          enableImageTypes: POSTER,
-          imageTypeLimit: 1,
           limit: ROW_LIMIT,
+          ...listed,
         },
       });
 
@@ -247,12 +252,6 @@ export const episodesQuery = (ctx: LibraryContext, seriesId: ItemId, seasonId: I
     },
   });
 
-// The stage's lists: every image a card, a carousel slide or a title page may draw, and the
-// original title and sort name it shows and orders by.
-const STAGE_IMAGES: ImageType[] = ["Primary", "Backdrop", "Logo", "Thumb"];
-const STAGE_FIELDS: ItemFields[] = ["Overview", "OriginalTitle", "SortName"];
-const listed = { enableImageTypes: STAGE_IMAGES, imageTypeLimit: 1, fields: STAGE_FIELDS };
-
 const CONTINUE_LIMIT = 24;
 const SEARCH_LIMIT = 24;
 const EPISODE_HITS = 12;
@@ -266,11 +265,24 @@ export const bySortName = (items: readonly BaseItemDto[]): BaseItemDto[] =>
     collator.compare(a.SortName ?? a.Name ?? "", b.SortName ?? b.Name ?? "")
   );
 
-/** Specials (0) first, then seasons in order; a season without a number goes last. */
+// The group a season sorts in: numbered seasons, then Specials (0), then seasons with no number.
+const seasonGroup = (index: number | null | undefined): number => {
+  if (index === undefined || index === null) {
+    return 2;
+  }
+
+  return index === 0 ? 1 : 0;
+};
+
+/**
+ * Seasons as a show is watched: the numbered seasons in order, then Specials (Jellyfin's season 0,
+ * where nobody starts a show), then any season without a number.
+ */
 export const orderSeasons = (seasons: readonly BaseItemDto[]): BaseItemDto[] =>
   seasons.toSorted(
     (a, b) =>
-      (a.IndexNumber ?? Number.POSITIVE_INFINITY) - (b.IndexNumber ?? Number.POSITIVE_INFINITY)
+      seasonGroup(a.IndexNumber) - seasonGroup(b.IndexNumber) ||
+      (a.IndexNumber ?? 0) - (b.IndexNumber ?? 0)
   );
 
 /**
@@ -368,29 +380,20 @@ export const continueWatchingQuery = (ctx: LibraryContext) =>
     },
   });
 
-/** The series and its seasons, Specials first. Under "seasons", so a screening refreshes it. */
-export const showQuery = (ctx: LibraryContext, seriesId: ItemId) =>
+/** A show's seasons in watching order (see orderSeasons). Under "seasons", so a screening refreshes it. */
+export const showSeasonsQuery = (ctx: LibraryContext, seriesId: ItemId) =>
   queryOptions({
     queryKey: key(ctx, "seasons", seriesId, "show"),
-    queryFn: async ({ signal }): Promise<{ series: BaseItemDto; seasons: BaseItemDto[] }> => {
-      const [series, seasons] = await Promise.all([
-        getItem({
-          client: ctx.client,
-          signal,
-          throwOnError: true,
-          path: { itemId: seriesId },
-          query: { userId: ctx.userId },
-        }),
-        getSeasons({
-          client: ctx.client,
-          signal,
-          throwOnError: true,
-          path: { seriesId },
-          query: { userId: ctx.userId, ...listed },
-        }),
-      ]);
+    queryFn: async ({ signal }): Promise<BaseItemDto[]> => {
+      const { data } = await getSeasons({
+        client: ctx.client,
+        signal,
+        throwOnError: true,
+        path: { seriesId },
+        query: { userId: ctx.userId, ...listed },
+      });
 
-      return { series: series.data, seasons: orderSeasons(seasons.data.Items ?? []) };
+      return orderSeasons(data.Items ?? []);
     },
   });
 
@@ -437,18 +440,19 @@ export const seriesNextUpQuery = (ctx: LibraryContext, seriesId: ItemId) =>
     },
   });
 
+/** What a search finds: raw items of each kind, and the people. */
+export interface SearchHits {
+  readonly shows: readonly BaseItemDto[];
+  readonly films: readonly BaseItemDto[];
+  readonly episodes: readonly BaseItemDto[];
+  readonly people: readonly PersonHit[];
+}
+
 /** The server's own search, which matches the name and the original title. */
 export const searchQuery = (ctx: LibraryContext, term: string) =>
   queryOptions({
     queryKey: key(ctx, "search", term),
-    queryFn: async ({
-      signal,
-    }): Promise<{
-      shows: BaseItemDto[];
-      films: BaseItemDto[];
-      episodes: BaseItemDto[];
-      people: PersonHit[];
-    }> => {
+    queryFn: async ({ signal }): Promise<SearchHits> => {
       const find = async (type: "Series" | "Movie" | "Episode", limit: number) => {
         const { data } = await getItems({
           client: ctx.client,

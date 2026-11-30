@@ -2,7 +2,7 @@ import { useFocusable } from "@noriginmedia/norigin-spatial-navigation";
 import type { FocusableComponentLayout } from "@noriginmedia/norigin-spatial-navigation";
 import type { ReactNode } from "react";
 
-interface ActionProps {
+export interface ActionProps {
   readonly label: string;
   readonly onPress: () => void;
   readonly focusKey?: string;
@@ -14,7 +14,7 @@ interface ActionProps {
   readonly size?: "full" | "reduced";
 }
 
-const useAction = ({ focusKey, onFocus, focusable }: ActionProps) =>
+export const useAction = ({ focusKey, onFocus, focusable }: ActionProps) =>
   useFocusable<object, HTMLButtonElement>({
     focusKey,
     onFocus,

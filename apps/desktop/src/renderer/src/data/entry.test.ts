@@ -79,6 +79,18 @@ describe("entry", () => {
     expect(toEntry(film).originalTitle).toBeNull();
   });
 
+  it("a title files under the server's sort name, or its own name when the server gives none", () => {
+    const film: BaseItemDto = {
+      Id: "0123456789abcdef0123456789abcdef",
+      Type: "Movie",
+      Name: "The Film",
+    };
+
+    expect(toEntry({ ...film, SortName: "Film" }).sortName).toBe("Film");
+    expect(toEntry(film).sortName).toBe("The Film");
+    expect(toEntry({ Id: film.Id, Type: "Movie" }).sortName).toBe("");
+  });
+
   it("a season is numbered by its own index, and is no episode", () => {
     const season = toEntry({
       Id: "0123456789abcdef0123456789abcdef",
