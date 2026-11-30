@@ -64,7 +64,7 @@ const Offer = ({
   return (
     <section
       aria-label={`Play harakiri from ${name}`}
-      // Under the Settings link and clear of the hero, so Play stays in view; Raised Ink, as the
+      // Under the Settings link and clear of the carousel, so Play stays in view; Raised Ink, as the
       // track sheet, so its type never sits on the raw backdrop.
       className="bg-ink-raised pr-safe-x absolute top-[calc(var(--spacing-safe-y)+4.5rem)] right-0 z-10 flex w-[46rem] flex-col gap-6 py-9 pl-12"
     >

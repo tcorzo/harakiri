@@ -8,32 +8,34 @@ import { playKey } from "./destinations";
 import type { Destination } from "./destinations";
 
 /**
- * The one owner of the focus a screen takes when you come back to it. The stage layout records it
- * as you leave:
- * - a destination, for anything (a title, a screening, Settings). Switching destination on the
- *   top line forgets the one you switch to, so it opens fresh.
- * - a title page, for anything (a screening, Settings). Opening a title from a destination
- *   forgets it, so it opens fresh.
- *
- * It also keeps the film on Home's carousel, by id, so coming back resumes the same film even after
- * the shuffled featured list was refetched in another order.
+ * What the stage remembers between visits, for the session; signing out forgets it all
+ * (`resetReturns`).
+ * - `to`, the focus per destination. The stage layout writes it as you leave a destination, for
+ *   anything (a title, a screening, Settings). Switching destination on the top line forgets the
+ *   one you switch to, so it opens fresh.
+ * - `titles`, the focus per title page. The stage layout writes it as you leave a title page, for
+ *   anything. Opening a title from a destination forgets it, and so does a screening that replaces
+ *   itself with its title page, so each opens fresh.
+ * - `carouselFilm`, the film on Home's carousel, by id. Home's carousel writes it whenever its film
+ *   changes, so coming back resumes the same film even after the list was refetched in another
+ *   order.
  */
 interface Returns {
   readonly to: Partial<Record<Destination, string>>;
   readonly titles: Partial<Record<ItemId, string>>;
-  readonly hero: string | null;
+  readonly carouselFilm: ItemId | null;
   readonly leave: (from: Destination, focusKey: string) => void;
   readonly forget: (destination: Destination) => void;
   readonly leaveTitle: (id: ItemId, focusKey: string) => void;
   readonly forgetTitle: (id: ItemId) => void;
-  readonly setHero: (id: string | null) => void;
+  readonly setCarouselFilm: (id: ItemId | null) => void;
 }
 
 export const useReturns = create<Returns>()((set) => ({
   // The app opens on Home with Play focused.
   to: { home: playKey },
   titles: {},
-  hero: null,
+  carouselFilm: null,
   leave: (from, focusKey) => {
     set(({ to }) => ({ to: { ...to, [from]: focusKey } }));
   },
@@ -46,10 +48,15 @@ export const useReturns = create<Returns>()((set) => ({
   forgetTitle: (id) => {
     set(({ titles }) => ({ titles: omit(titles, [id]) }));
   },
-  setHero: (hero) => {
-    set({ hero });
+  setCarouselFilm: (carouselFilm) => {
+    set({ carouselFilm });
   },
 }));
+
+/** Forgets everything the stage remembers, as the app first opens. */
+export const resetReturns = (): void => {
+  useReturns.setState(useReturns.getInitialState(), true);
+};
 
 /** How long a key that is not mounted yet is waited for: a virtualized card, or late data. */
 const waitMs = 1000;

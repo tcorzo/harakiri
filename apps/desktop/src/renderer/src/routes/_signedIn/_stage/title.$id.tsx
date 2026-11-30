@@ -13,7 +13,7 @@ import {
 } from "../../../data/queries";
 import { useSignedIn } from "../../../data/session";
 import { FilmStage } from "../../../screens/film";
-import { askedStill, openingSeason, SeriesStage } from "../../../screens/series";
+import { SeriesStage, seriesArrival } from "../../../screens/series";
 import { destinations, titlePath } from "../../../stage/destinations";
 import { useReturns } from "../../../stage/returns";
 
@@ -24,7 +24,7 @@ const titleSearch = z.object({
   episode: ItemId.optional().catch(undefined),
 });
 
-/** A title's page: a series' own, and a film's for everything else, as a2 opens them. */
+/** A title's page: a series' own, and a film's for everything else, as the stage opens them. */
 const TitleStage = () => {
   const ctx = useSignedIn();
   const { id } = Route.useParams();
@@ -77,11 +77,13 @@ export const Route = createFileRoute("/_signedIn/_stage/title/$id")({
               .catch(() => null),
       ]);
 
-      const season = openingSeason(
+      const { season } = seriesArrival({
+        seriesId: params.id,
         seasons,
-        useReturns.getState().titles[params.id] ?? askedStill(seasons, params.id, asked?.entry),
-        next
-      );
+        next,
+        left: useReturns.getState().titles[params.id],
+        asked: asked?.entry,
+      });
 
       if (season !== undefined) {
         await queryClient.query({

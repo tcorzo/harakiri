@@ -1,4 +1,7 @@
 /*
+ * The `af` prefix on these attributes, like `a-` on focus keys (`shelf/keys.ts`), is the stage's
+ * focus namespace.
+ *
  * The stage's focus language, applied to every focusable kind, which each control names with
  * [data-af]:
  *
@@ -8,7 +11,9 @@
  *   line     a full-width list line, a name in search
  *   letter   a letter on the A–Z rail
  *   segment  a segment of the carousel's bar under Home's actions
- *   key      an on-screen keyboard key (the shared keyboard, inside [data-dock="keys"])
+ *
+ * The on-screen keyboard's keys name no kind: the shared keyboard's buttons inside
+ * [data-dock="keys"] take the same ground as [data-af].
  *
  * Focus is read from [data-af-lit], which `focus-lit.ts` moves with DOM focus and keeps while the
  * window is in the background, where Chromium stops matching :focus.

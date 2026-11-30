@@ -83,6 +83,13 @@ const namesIn = (shelf: string): readonly (string | null)[] =>
     .elements()
     .map((button) => button.getAttribute("aria-label"));
 
+const rest = async (ms: number): Promise<void> => {
+  // oxlint-disable-next-line promise/avoid-new -- setTimeout has no promise form in the DOM lib
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+};
+
 describe("Movies and Shows", () => {
   beforeEach(startSpatial);
   afterEach(stopSpatial);
@@ -133,13 +140,36 @@ describe("Movies and Shows", () => {
       // Right on a letter jumps to the first title filed under it.
       { from: letterKey("B"), press: ["right"], lands: allKey("B Film 0") },
       { from: letterKey("A"), press: ["right"], lands: allKey("A Film 0") },
+      // The rail steps one letter at a time: a lit letter grows over its neighbours.
+      { from: letterKey("#"), press: ["down"], lands: letterKey("A") },
+      { from: letterKey("A"), press: ["down"], lands: letterKey("B") },
+      { from: letterKey("B"), press: ["up"], lands: letterKey("A") },
       // C, D and E have no titles, so they take no focus.
       { from: letterKey("B"), press: ["down"], lands: letterKey("F") },
+      { from: letterKey("F"), press: ["up"], lands: letterKey("B") },
     ]);
 
     await expect
       .element(page.getByRole("button", { name: "C, no titles" }))
       .toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("steps the rail one letter at a time when the owner rests on each", async () => {
+    await renderStage({ at: destinationPath.movies, seed: seedFilms });
+    await expect.poll(() => focusFirst(letterKey("#"))).toBe(true);
+
+    const seen: string[] = [];
+
+    for (const press of ["{ArrowDown}", "{ArrowDown}", "{ArrowDown}", "{ArrowUp}"]) {
+      // A resting owner: the lit letter has grown and its line has come to the horizon.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each press acts where the last landed
+      await rest(600);
+      // oxlint-disable-next-line eslint/no-await-in-loop -- as above
+      await userEvent.keyboard(press);
+      seen.push(getCurrentFocusKey());
+    }
+
+    expect(seen).toStrictEqual([letterKey("A"), letterKey("B"), letterKey("F"), letterKey("B")]);
   });
 
   // Card 25 of 30 is on the page's fifth line, card 30 on its sixth: past the lines a grid opened

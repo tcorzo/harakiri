@@ -222,8 +222,11 @@ describe("Search", () => {
 
   it("keeps every key typed faster than the location updates", async () => {
     const { router } = await renderStage({ at: destinationPath.search });
+    // The d-pad's way into the field, as on the TV; a click could lose focus to the layout's floor.
+    focusFirst(fieldKey);
+    await expect.element(field()).toHaveFocus();
 
-    await userEvent.type(field(), "zz");
+    await userEvent.keyboard("zz");
 
     await expect.element(field()).toHaveValue("zz");
     await expect.poll(() => router.state.location.search.q).toBe("zz");

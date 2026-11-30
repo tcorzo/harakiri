@@ -17,7 +17,7 @@ import { idOf, rawFilm } from "../test/items";
 import { startSpatial, stopSpatial } from "../test/spatial";
 import { renderStage } from "../test/stage";
 import { focusFirst } from "../ui/focus";
-import { detailsKey } from "./destinations";
+import { destinationPath, detailsKey } from "./destinations";
 
 const filmId = ItemId.parse("0123456789abcdef0123456789abcdef");
 
@@ -35,7 +35,7 @@ describe("the stage layout", () => {
   afterEach(stopSpatial);
 
   it("draws the top line with Home as the page you are on", async () => {
-    await renderStage({ at: "/library", seed: seedHome });
+    await renderStage({ at: destinationPath.home, seed: seedHome });
 
     const nav = page.getByRole("navigation", { name: "Destinations" });
     await expect.element(nav).toBeVisible();
@@ -52,7 +52,7 @@ describe("the stage layout", () => {
   });
 
   it("replaces the destination when one is picked on the top line", async () => {
-    const { router } = await renderStage({ at: "/library", seed: seedHome });
+    const { router } = await renderStage({ at: destinationPath.home, seed: seedHome });
     const { length } = router.history;
 
     await expect.poll(() => focusFirst("a-dest-movies")).toBe(true);
@@ -71,7 +71,7 @@ describe("the stage layout", () => {
     await expect.poll(() => focusFirst("a-dest-movies")).toBe(true);
     await userEvent.keyboard("{Escape}");
 
-    await expect.poll(() => router.state.location.pathname).toBe("/library");
+    await expect.poll(() => router.state.location.pathname).toBe(destinationPath.home);
     await expect.poll(getCurrentFocusKey).toBe("a-dest-home");
   });
 
@@ -104,7 +104,7 @@ describe("the stage layout", () => {
     const id = idOf(film);
 
     const { router } = await renderStage({
-      at: "/library",
+      at: destinationPath.home,
       seed: (queryClient, ctx) => {
         seedHome(queryClient, ctx);
         queryClient.setQueryData(rawItemQuery(ctx, id).queryKey, film);
@@ -117,12 +117,12 @@ describe("the stage layout", () => {
 
     router.history.back();
 
-    await expect.poll(() => router.state.location.pathname).toBe("/library");
+    await expect.poll(() => router.state.location.pathname).toBe(destinationPath.home);
     await expect.poll(getCurrentFocusKey).toBe(detailsKey);
   });
 
   it("asks to leave from Home's top line, and Stay goes back to it", async () => {
-    await renderStage({ at: "/library", seed: seedHome });
+    await renderStage({ at: destinationPath.home, seed: seedHome });
 
     await expect.poll(() => focusFirst("a-dest-home")).toBe(true);
     await userEvent.keyboard("{Escape}");
@@ -141,7 +141,7 @@ describe("the stage layout", () => {
   });
 
   it("opens Settings on Menu, pushed", async () => {
-    const { router } = await renderStage({ at: "/library", seed: seedHome });
+    const { router } = await renderStage({ at: destinationPath.home, seed: seedHome });
     const { length } = router.history;
 
     await expect.poll(() => focusFirst("a-play")).toBe(true);

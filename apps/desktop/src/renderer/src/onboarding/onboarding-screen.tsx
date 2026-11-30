@@ -16,6 +16,7 @@ import { clientIdentity } from "../../../shared/identity";
 import { sessionQuery } from "../data/session";
 import { activity } from "../input/activity";
 import { useActionHandler } from "../input/handlers";
+import { destinationPath } from "../stage/destinations";
 import { ListAction, QuietAction } from "../ui/actions";
 import { focusFirst } from "../ui/focus";
 import { EntryField, firstKey, Keyboard } from "../ui/keyboard";
@@ -671,7 +672,7 @@ export const OnboardingScreen = () => {
       await window.harakiri.session.save(fresh);
       queryClient.setQueryData(sessionQuery.queryKey, session);
       send({ type: "signedIn", session });
-      await navigate({ to: "/library", replace: true });
+      await navigate({ to: destinationPath.home, replace: true });
     },
     [queryClient, navigate]
   );

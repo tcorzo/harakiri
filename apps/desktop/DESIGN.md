@@ -135,17 +135,6 @@ components:
     textColor: "{colors.paper}"
     width: "3.5rem"
     height: "10rem"
-  poster-card:
-    backgroundColor: "{colors.ink-raised}"
-    rounded: "{rounded.none}"
-    width: "13.5rem"
-  still-card:
-    backgroundColor: "{colors.ink-raised}"
-    rounded: "{rounded.none}"
-    width: "24rem"
-  side-sheet:
-    backgroundColor: "{colors.ink-raised}"
-    width: "46rem"
   stage-play:
     backgroundColor: "{colors.play}"
     textColor: "{colors.play-ink}"
@@ -221,7 +210,7 @@ A warm near-black night palette with warm paper type and one dark arterial red t
 
 - **Programme Ink** (ink): the page. Body background, the ink field over artwork, and focused text on paper inversions.
 - **Raised Ink** (ink-raised): image placeholders before artwork loads, on-screen keyboard keys, and the side sheet for track choice.
-- **Ink Rule** (ink-line): the unfilled part of progress rules off the stage and of the handoff station bars.
+- **Ink Rule** (ink-line): the unfilled part of the handoff's station bars.
 - **House Dark** (house): the near-black ground of the screening handoff, darker than the page, as the lights go down. At this lightness sRGB holds it at #010100: the warm hue is a hair off black, no more, which is the point.
 - **Shade** (shade): a translucent dark used only inside soft shadows, under logos and behind the side sheet.
 - **Paper** (paper): primary type, the focus outline off the stage, the filled part of progress, the Dock's highlight and fill on the stage, and the background of focused quiet and list actions.
@@ -279,9 +268,9 @@ The roles below are the type off the stage: Settings, onboarding and the screeni
 - **Title** (800 to 820, 4rem, 0.98, width 125%): page titles. The same size at 460 condensed sets the handoff signal slug.
 - **Heading** (700 to 820, 2.25rem, 1.1, width 118 to 125%): the wordmark, Play, list choices, handoff sub-lines.
 - **Notes** (540, 1.625rem, 1.25, width 72%): list details and the handoff's programme lines.
-- **Body** (420 default, 560 to 680 on card names and problem sentences, 1.5rem, 1.45): overviews (max 60ch), quiet actions, the series name on episode cards at width 86%, section heads (760, width 118%).
-- **Caption** (560 to 620, 1.5rem, 1.3, width 72%): episode codes and minutes left under episode cards, title counts.
-- **Label** (620, 1.5rem or 1.375rem, letter-spacing 0.06 to 0.12em, uppercase, width 72 to 86%): the word beside a signal-state mark, handoff station names, credit terms ("Directed", "With"), and field labels. A label always names the value beside or below it.
+- **Body** (420 default, 560 to 680 on problem sentences, 1.5rem, 1.45): running copy, quiet actions, Settings' facts, section heads (760, width 118%).
+- **Caption** (560 to 620, 1.5rem, 1.3, width 72%): a secondary line under a Settings fact, and an error screen's own message.
+- **Label** (620, 1.5rem or 1.375rem, letter-spacing 0.06 to 0.12em, uppercase, width 72 to 86%): the word beside a signal-state mark, handoff station names, and field labels. A label always names the value beside or below it.
 
 ### Named Rules
 
@@ -303,7 +292,7 @@ Movies and Shows are grids that follow the same horizon line by line. The focuse
 
 Search sets its field and on-screen keyboard at the left, 40rem wide, and its result rows at the right. Focus arrives on the field. The rows stay in place at full strength while focus is on the keyboard, and slide one row at a time over 500ms once focus enters them.
 
-Lists (settings, track choice) are full-width lines divided by hairlines, not grids of tiles. Settings facts use a two-column definition grid (12rem terms).
+Lists off the stage (Settings, and onboarding's servers and users) are full-width lines divided by hairlines, not grids of tiles. Settings facts use a two-column definition grid (12rem terms). On the stage a list is a side sheet of Dock lines.
 
 ## Elevation & Depth
 
@@ -326,11 +315,13 @@ The top wash is measured, not fixed (`stage/wash.tsx`). Each screen reports the 
 
 ## Shapes
 
-Off the stage every corner is square (radius 0): buttons, cards, images, bands, sheets and progress rules. On the stage one corner, `--sh: 1.5rem` (24px), rounds the pictures of posters and stills, Play, the Dock's panels and highlight, and every item that docks. Bands, tabs, the season underline and the side sheet stay square there too. Form comes from rules and fills, not containers. Hairlines are 2px-equivalent (border width 2) in Paper at 22%; progress and station rules are 0.1875rem to 0.375rem solid bars.
+Off the stage every corner is square (radius 0): buttons, fields, the launcher card, bands and the handoff's station bars. On the stage one corner, `--sh: 1.5rem` (24px), rounds the pictures of posters and stills, Play, the Dock's panels and highlight, and every item that docks. Bands, tabs, the season underline and the side sheet stay square there too. Form comes from rules and fills, not containers. Hairlines are 2px-equivalent (border width 2) in Paper at 22%; progress and station rules are 0.1875rem to 0.375rem solid bars.
 
-Marks off the stage are small geometric SVG: a half-filled square, an outline square, a hand-drawn pen tick, a solid play triangle, a cog with square teeth for Settings, and the solid Torch Amber square before a problem sentence. The stage's marks are Phosphor (MIT) in its regular weight, the outline, drawn as paths in `ui/glyphs.tsx` with no icon package: the search magnifier, the cog, the caret of the season select and of Home's arrow, Play, and a tick in a ring for seen. No filled icons. Each viewBox is drawn in to the glyph, so a size class is the size the mark reads at. The mapped and decoded squares stay in the note line.
+Marks off the stage are small geometric SVG: a half-filled square, an outline square, a solid play triangle, and the solid Torch Amber square before a problem sentence. The stage's marks are Phosphor (MIT) in its regular weight, the outline, drawn as paths in `ui/glyphs.tsx` with no icon package: the search magnifier, the cog, the caret of the season select and of Home's arrow, Play, and a tick in a ring for seen. No filled icons. Each viewBox is drawn in to the glyph, so a size class is the size the mark reads at. The mapped and decoded squares stay in the note line.
 
 ## Components
+
+Everything in the library is on the stage. Off it are Settings, onboarding, the screening handoff and the launcher card, which keep the square corners, the paper ring and the stretched type described below as "off the stage".
 
 ### Buttons
 
@@ -354,12 +345,7 @@ Two treatments share the stage, Lift and Dock. Neither draws a ring or an outlin
 
 ### Cards
 
-- **Poster** (13.5rem, 2:3): the picture alone for a film or a series, its name spoken rather than printed; a seen tick sits in the picture's bottom-right corner on a shade square (2rem). An episode adds the episode text below.
-- **Card text** belongs to episodes only: a caption row (episode code, minutes left, the seen tick) and then the series name. A row with no episode in it shrinks to its pictures.
-- **Still** (24rem, 16:9): the picture with a paper progress rule along its bottom edge on a 70% ink track; an episode adds the episode text below, a film shows nothing under its picture.
-- **Corner Style:** square. **Background:** Raised Ink placeholder until the artwork loads. **Border:** none. Focus puts the ring and scale on the picture only.
-
-On the stage the cards are distilled further. Each picture takes the 24px corner, and focus is the Lift: the card grows to 1.1 from its centre over the focus lift shadow, and the rest of the row does not change. Minutes left are never printed: the progress rule says how far in.
+Cards live only on the stage. Each picture takes the 24px corner, with a Raised Ink placeholder until the artwork loads and no border, and focus is the Lift: the card grows to 1.1 from its centre over the focus lift shadow, and the rest of the row does not change. Minutes left are never printed: the progress rule, a paper bar along the picture's foot, says how far in.
 
 - **Stage poster** (13.5rem, 2:3): the picture alone for a film or a series, its name spoken. A seen title carries the tick in a ring in the bottom-right corner, on a round shade of its own.
 - **Stage still** (24rem, 16:9), for Continue Watching: the picture with its progress rule. Under an episode, the series name and then the code ("S7 E9") at the right. A film shows nothing under its picture.
@@ -375,9 +361,9 @@ On the stage the cards are distilled further. Each picture takes the 24px corner
 
 ### Navigation
 
-The crane from the app icon (`CraneMark`, 3.25rem tall, transparent: Paper stroke, Harakiri Red dot, named "harakiri" for assistive tech) sits alone top left; Settings is a cog mark with square teeth (2.25rem in a 3.5rem square, named "Settings" for assistive tech) top right, in full Paper so it holds over a bright sky; on focus the square inverts to paper with an ink cog and takes the ring and scale. Back is the gamepad B button; there is no on-screen back control.
+Back is the gamepad B button; there is no on-screen back control.
 
-On the stage the crane and the cog stand at the two ends of the top line, and both dock like every top-line item. The crane is Home: it takes focus, and its red dot stays red. The cog is Phosphor's, 2.125rem in a 3.5rem square. Between them sit Movies, the search mark (1.875rem in a 3.5rem square, named "Search") and Shows, set at 1.625rem, on one Dock Panel. Back climbs one step at a time towards Home's top line, and Back there opens the exit sheet ("Leave harakiri?", with Stay focused). Menu opens Settings.
+The crane from the app icon (`CraneMark`, 3.25rem tall, transparent: Paper stroke, Harakiri Red dot, named "harakiri" for assistive tech) and the cog stand at the two ends of the stage's top line, and both dock like every top-line item. The crane is Home: it takes focus, and its red dot stays red. The cog is Phosphor's, 2.125rem in a 3.5rem square, named "Settings" for assistive tech. Between them sit Movies, the search mark (1.875rem in a 3.5rem square, named "Search") and Shows, set at 1.625rem, on one Dock Panel. Back climbs one step at a time towards Home's top line, and Back there opens the exit sheet ("Leave harakiri?", with Stay focused). Menu opens Settings.
 
 ### Note Line (signature)
 
@@ -385,13 +371,13 @@ One line of facts under the title: year, runtime, picture, sound, and the seen t
 
 ### Section Tabs
 
-Rows and the track sheet head each section with paper type led by a short red tab (0.5rem by 1.5em), followed by a hairline and a title count at the far right. Settings and onboarding keep the margin's rotated section tab. On the stage the tab is a fine rule, 0.3125rem wide and 1.25em tall, before the head's name, and nothing follows the name: no hairline and no count, because the row shows how much is in it.
+On the stage a row, a side sheet and the season select head their section with paper type led by a fine red tab, 0.3125rem wide and 1.25em tall, and nothing follows the name: no hairline and no count, because the row shows how much is in it. Off the stage Settings and onboarding keep the margin's rotated section tab, and the launcher card heads itself with paper type led by a short red tab (0.5rem by 1.5em).
 
 ### Carousel
 
-Home's featured film holds the stage with Play focused. The carousel shows 5 films, chosen at random from films with both a backdrop and a logo, HDR films first, in one order for the session. Each featured film holds for 8 seconds, then the next takes the stage; moving between Play and Details leaves the hold running, and a press within 800ms of a change the owner did not make is ignored. Under reduced motion it never advances on its own. The hold is shown by the film bar and nothing else: one segment per featured film, as wide as Play and Details together, 0.1875rem tall in Paper at 20% with gaps of 0.375rem, its ends round. Segments before the film on stage are full in Dim Paper, its own fills over the hold, and the ones after it are empty. Down from the actions lands on the segment of the film on stage; Left and Right put each film on stage as focus reaches it; Up returns to Play; Down again reaches the rows, and Up from the first row comes back to the bar. A focused segment thickens to 0.5rem, its track at Paper 35% and its fill full Paper. When the next film takes the stage while focus is on the bar, focus moves along with it. With one film there is no bar. There is no preview of the next film. The quiet action beside Play reads "Details" and opens the title page. Backdrops cross-fade with a 900ms re-light (from 55% brightness) rather than cutting to black.
+Home's featured film holds the stage with Play focused. The carousel shows 5 films, picked at random from films with pictures, HDR films first, in one order for the session. Each featured film holds for 8 seconds, then the next takes the stage; moving between Play and Details leaves the hold running, and a press of Play or Details within 800ms of a change the owner did not make is ignored. Under reduced motion it never advances on its own. The hold is shown by the film bar and nothing else: one segment per featured film, as wide as Play and Details together, 0.1875rem tall in Paper at 20% with gaps of 0.375rem, its ends round. Segments before the film on stage are full in Dim Paper, its own fills over the hold, and the ones after it are empty. Down from the actions lands on the segment of the film on stage; Left and Right put each film on stage as focus reaches it; Up returns to Play; Down again reaches the rows, and Up from the first row comes back to the bar. A focused segment thickens to 0.5rem, its track at Paper 35% and its fill full Paper. When the next film takes the stage while focus is on the bar, focus moves along with it. With one film there is no bar. There is no preview of the next film. The quiet action beside Play reads "Details" and opens the title page. Backdrops cross-fade with a 900ms re-light (from 55% brightness) rather than cutting to black.
 
-The block over the stage only changes while nobody sees it. Leaving the stage, it fades out in 100ms as it lifts, and comes back over 420ms on the curtain ease only once the focused card is lit, its full title has landed and its logo has decoded (at most 600ms of waiting), so the carousel's title never shows in the rows' layout. Returning to the stage runs the same dip the other way, and a new card or the next featured film does too. Fresher data for the title on show (badges arriving) fills in place.
+The block over the stage only changes while nobody sees it. Leaving the stage, it fades out in 100ms as it lifts, and comes back over 420ms on the curtain ease only once the focused card is lit, its full title has landed and its logo has decoded (at most 600ms of waiting), so the carousel's title never shows in the rows' layout. Returning to the stage runs the same dip the other way, and a new card or the next featured film does too. Fresher data for the title on show fills in place.
 
 ### Film Page
 

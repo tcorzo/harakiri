@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { shelfCardKey, shelfRowKey } from "../shelf/keys";
 import { destinationKey, detailsKey, playKey, settingsKey } from "../stage/destinations";
 import type { Move } from "../stage/moves";
-import { heroFilmKey, homeMove, homeRowIds } from "./home";
+import { carouselFilmKey, homeMove, homeRowIds } from "./home";
 import type { HomePlace } from "./home";
 
 const card = (row: string, n: number): string =>
@@ -14,7 +14,7 @@ const card = (row: string, n: number): string =>
 const firstRow = homeRowIds.recent;
 
 /** Three films on the stage, the second on it, and Recently Added the first row. */
-const holding: HomePlace = { holding: true, bar: heroFilmKey(1), filmCount: 3, firstRow };
+const holding: HomePlace = { holding: true, bar: carouselFilmKey(1), filmCount: 3, firstRow };
 
 const overRows: HomePlace = { ...holding, holding: false };
 
@@ -50,7 +50,7 @@ describe(homeMove, () => {
       from: playKey,
       press: "down",
       place: holding,
-      move: [heroFilmKey(1)],
+      move: [carouselFilmKey(1)],
     },
     {
       name: "down from Play with no bar is the first row",
@@ -83,35 +83,35 @@ describe(homeMove, () => {
     },
     {
       name: "the bar ends at its first film",
-      from: heroFilmKey(0),
+      from: carouselFilmKey(0),
       press: "left",
       place: holding,
       move: "stay",
     },
     {
       name: "the bar ends at its last film",
-      from: heroFilmKey(2),
+      from: carouselFilmKey(2),
       press: "right",
       place: holding,
       move: "stay",
     },
     {
       name: "along the bar is the spatial search's",
-      from: heroFilmKey(1),
+      from: carouselFilmKey(1),
       press: "left",
       place: holding,
       move: null,
     },
     {
       name: "up from the bar is Play",
-      from: heroFilmKey(1),
+      from: carouselFilmKey(1),
       press: "up",
       place: holding,
       move: [playKey],
     },
     {
       name: "down from the bar is the first row",
-      from: heroFilmKey(1),
+      from: carouselFilmKey(1),
       press: "down",
       place: holding,
       move: [shelfRowKey(firstRow)],
@@ -149,7 +149,7 @@ describe(homeMove, () => {
       from: card(firstRow, 1),
       press: "up",
       place: overRows,
-      move: [heroFilmKey(1), playKey],
+      move: [carouselFilmKey(1), playKey],
     },
     {
       name: "up from the first row with no bar is Play",

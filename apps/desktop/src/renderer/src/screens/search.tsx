@@ -214,7 +214,7 @@ const ResultsPane = ({
         {shown === null ? (
           <div className="flex h-[12rem] flex-col justify-end gap-3">
             {idle?.heading === undefined ? null : (
-              <p className="text-heading stretch-wide m-0 font-[520]">{idle.heading}</p>
+              <p className="text-heading m-0 font-[520]">{idle.heading}</p>
             )}
             {idle === null ? null : (
               <p className="text-body text-paper-dim m-0 max-w-[48ch]">{idle.line}</p>
@@ -224,9 +224,7 @@ const ResultsPane = ({
           <section aria-live="polite" className="flex h-[12rem] flex-col justify-end gap-3">
             <TitleMark entry={shown} server={server} size="slim" />
             {shown.kind === "Episode" ? (
-              <p className="text-body text-paper stretch-semicondensed m-0 line-clamp-1 font-[540]">
-                {shown.title}
-              </p>
+              <p className="text-body text-paper m-0 line-clamp-1 font-[540]">{shown.title}</p>
             ) : null}
             <NotesLine
               facts={[
@@ -311,7 +309,9 @@ const PersonPane = ({
  * Search: the on-screen keyboard on the left, the results on the right, updated as the owner types.
  * Results are programme rows (Shows, Movies, Episodes, People), each led by its section tab. The
  * location holds what is typed (`q`) and the person whose credits are shown (`person`); both are
- * replaced, never pushed. Back from a person is the stage layout's.
+ * replaced, never pushed. Back from a person is the stage layout's. The field keeps its own text
+ * and writes `q` behind it: the location updates after an async navigation, so a field read from
+ * it would build a key typed in the meantime on the old text and lose the one before.
  */
 export const Search = () => {
   const ctx = useSignedIn();
@@ -319,7 +319,8 @@ export const Search = () => {
   const navigate = searchRoute.useNavigate();
   const returnKey = useArrival("search", fieldKey);
 
-  const typed = q.trim();
+  const [text, setText] = useState(q);
+  const typed = text.trim();
   const term = useRested(typed);
 
   const found = useQuery({
@@ -355,6 +356,7 @@ export const Search = () => {
 
   const write = useCallback(
     (value: string) => {
+      setText(value);
       setChosen(null);
       void navigate({ search: (s) => ({ ...s, q: value, person: undefined }), replace: true });
     },
@@ -389,7 +391,7 @@ export const Search = () => {
         <div className="af-field">
           <EntryField
             label="Title, episode or name"
-            value={q}
+            value={text}
             masked={false}
             focusKey={fieldKey}
             onChange={write}
@@ -399,7 +401,7 @@ export const Search = () => {
         <div data-dock="keys">
           <Keyboard
             layout="text"
-            value={q}
+            value={text}
             onChange={write}
             onSubmit={submit}
             submitLabel="Results"

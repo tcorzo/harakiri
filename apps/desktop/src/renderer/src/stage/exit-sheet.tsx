@@ -3,7 +3,7 @@ import { useEffect } from "react";
 
 import { quitLine, updateStatusQuery } from "../settings/quit-line";
 import { focusFirst } from "../ui/focus";
-import { Sheet, SheetAction } from "../ui/sheet";
+import { SheetChoice, SheetLine, StageSheet } from "../ui/sheet";
 
 /** Asks before Back on Home's top line leaves the app; Stay is focused, so a stray press stays. */
 export const ExitSheet = ({ onStay }: { readonly onStay: () => void }) => {
@@ -14,17 +14,21 @@ export const ExitSheet = ({ onStay }: { readonly onStay: () => void }) => {
   }, []);
 
   return (
-    <Sheet title="Leave harakiri?" focusKey="exit-sheet" onClose={onStay}>
-      <SheetAction focusKey="exit-stay" label="Stay" then={onStay} />
-      <SheetAction
+    <StageSheet title="Leave harakiri?" focusKey="exit-sheet" onClose={onStay} dim>
+      <SheetLine focusKey="exit-stay" label="Stay" current={false} then={onStay}>
+        <SheetChoice name="Stay" />
+      </SheetLine>
+      <SheetLine
         focusKey="exit-quit"
         label="Quit harakiri"
-        detail={quitLine(updates)}
+        current={false}
         closes={false}
         then={() => {
           void window.harakiri.app.quit();
         }}
-      />
-    </Sheet>
+      >
+        <SheetChoice name="Quit harakiri" detail={quitLine(updates)} />
+      </SheetLine>
+    </StageSheet>
   );
 };

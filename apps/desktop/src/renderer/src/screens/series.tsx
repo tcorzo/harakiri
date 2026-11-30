@@ -70,7 +70,7 @@ const seasonOf = (seasons: readonly Entry[], episode: Entry): Entry | undefined 
  * The still of the episode a series page was asked to open on: undefined when the lookup failed,
  * or found something that is not one of this series' episodes, so the page opens on Next up.
  */
-export const askedStill = (
+const askedStill = (
   seasons: readonly Entry[],
   seriesId: ItemId,
   asked: Entry | null | undefined
@@ -84,19 +84,45 @@ export const askedStill = (
   return season === undefined ? undefined : shelfCardKey(seasonRowId(season), asked.id);
 };
 
+/** Where a series page arrives, and the season it opens on. */
+export interface SeriesArrival {
+  /** The key it arrives on: where it was left, else the still of the episode asked for. */
+  readonly key: string | undefined;
+  /**
+   * The season whose row holds that still, else Next up's, else the first, which is season 1 in
+   * watching order; undefined for a series with no seasons.
+   */
+  readonly season: Entry | undefined;
+}
+
 /**
- * The season a series page opens on: the one whose row holds the still it arrives on (where it
- * was left, else the episode asked for), else Next up's, else the first, which is season 1 in
- * watching order.
+ * The one place that decides where a series page opens, so the loader that brings its season's
+ * episodes and the page that shows them cannot disagree. `left` is the key the page was left on,
+ * `asked` the episode it was asked to open on, when it was and the lookup found it.
  */
-export const openingSeason = (
-  seasons: readonly Entry[],
-  arrival: string | undefined,
-  next: Entry | null
-): Entry | undefined =>
-  stillAt(seasons, arrival)?.season ??
-  (next === null ? undefined : seasonOf(seasons, next)) ??
-  seasons[0];
+export const seriesArrival = ({
+  seriesId,
+  seasons,
+  next,
+  left,
+  asked,
+}: {
+  readonly seriesId: ItemId;
+  readonly seasons: readonly Entry[];
+  readonly next: Entry | null;
+  readonly left: string | undefined;
+  readonly asked: Entry | undefined;
+}): SeriesArrival => {
+  const key = left ?? askedStill(seasons, seriesId, asked);
+
+  return {
+    key,
+    season:
+      stillAt(seasons, key)?.season ??
+      (next === null ? undefined : seasonOf(seasons, next)) ??
+      seasons[0],
+  };
+};
 
 /** Next up when this season holds it, else the first episode not yet seen, or the first. */
 const leadOf = (episodes: readonly Entry[], next: Entry | null = null): Entry | undefined =>
@@ -214,7 +240,7 @@ const SeasonSheet = ({
           >
             <span
               // The season showing keeps the season line's red underline; it is a mark, never the focus.
-              className={`stretch-wide border-b-2 text-[1.875rem]/[1.15] font-[540] tracking-[0.015em] ${
+              className={`border-b-2 text-[1.875rem]/[1.15] font-[540] tracking-[0.015em] ${
                 showing ? "border-band" : "border-transparent"
               }`}
             >
@@ -281,15 +307,23 @@ export const SeriesStage = ({
     retryOnMount: false,
   });
 
-  const askedKey = episode === undefined ? undefined : askedStill(seasons, id, asked?.entry);
+  const arriving = {
+    seriesId: id,
+    seasons,
+    next,
+    asked: episode === undefined ? undefined : asked?.entry,
+  };
 
   // A seen-through show draws Play once its first season is read; the select stands in until then.
-  const arrival =
-    useTitleArrival(id, askedKey ?? playKey, () => {
+  const left = useTitleArrival(
+    id,
+    seriesArrival({ ...arriving, left: undefined }).key ?? playKey,
+    () => {
       focusFirst(playKey, selectKey);
-    }) ?? askedKey;
+    }
+  );
 
-  const opening = openingSeason(seasons, arrival, next);
+  const { key: arrival, season: opening } = seriesArrival({ ...arriving, left });
 
   return opening === undefined ? (
     <TitleFrame entry={series} server={ctx.server}>
@@ -429,7 +463,7 @@ const SeriesBody = ({
             >
               {verb}
               {code === null ? null : (
-                <span className="stretch-condensed ml-[0.6em] font-[480] opacity-85">{code}</span>
+                <span className="ml-[0.6em] font-[480] opacity-85">{code}</span>
               )}
             </StagePlayAction>
           </div>
