@@ -5,7 +5,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Session } from "../../../shared/bridge";
 import type { PlayerEvent } from "../../../shared/bridge";
 import { toEntry } from "./entry";
-import { refetchWhenReported } from "./queries";
+import {
+  continueWatchingQuery,
+  filmsQuery,
+  playedKeys,
+  refetchWhenReported,
+  seasonEpisodesQuery,
+  seriesNextUpQuery,
+  showQuery,
+  showsQuery,
+} from "./queries";
 import { signedIn } from "./session";
 
 const ctx = signedIn(
@@ -69,5 +78,46 @@ describe("queries", () => {
     emit("reported");
     expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey?.at(-1))).toContain("resume");
     expect(listeners.size).toBe(0);
+  });
+
+  it("a played episode refreshes every row and page that shows it or its series", async () => {
+    const series = ItemId.parse("11111111111111111111111111111111");
+    const season = ItemId.parse("22222222222222222222222222222222");
+
+    const episode = toEntry({
+      Id: "33333333333333333333333333333333",
+      Type: "Episode",
+      Name: "Episode 1",
+      SeriesId: series,
+      ParentIndexNumber: 1,
+      IndexNumber: 1,
+    });
+
+    const queryClient = new QueryClient();
+
+    const seeded: readonly (readonly unknown[])[] = [
+      filmsQuery(ctx).queryKey,
+      showsQuery(ctx).queryKey,
+      continueWatchingQuery(ctx).queryKey,
+      showQuery(ctx, series).queryKey,
+      seasonEpisodesQuery(ctx, series, { id: season, number: 1 }).queryKey,
+      seriesNextUpQuery(ctx, series).queryKey,
+    ];
+
+    for (const queryKey of seeded) {
+      queryClient.setQueryData(queryKey, []);
+    }
+
+    await Promise.all(
+      playedKeys(ctx, episode).map(async (queryKey) => {
+        await queryClient.invalidateQueries({ queryKey });
+      })
+    );
+
+    const stale = seeded.filter(
+      (queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated !== true
+    );
+
+    expect(stale).toStrictEqual([]);
   });
 });

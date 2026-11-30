@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import { z } from "zod";
 
 import { classifyFidelity } from "./fidelity";
 import { createClient } from "./generated/client";
@@ -9,13 +10,21 @@ import {
   getItems,
   getLatestMedia,
   getNextUp,
+  getPersons,
   getPublicSystemInfo,
   getPublicUsers,
   getResumeItems,
   getSeasons,
 } from "./generated/sdk.gen";
-import type { BaseItemDto, ImageType, PublicSystemInfo, UserDto } from "./generated/types.gen";
-import type { ItemId, ServerUrl, UserId } from "./ids";
+import type {
+  BaseItemDto,
+  ImageType,
+  ItemFields,
+  PublicSystemInfo,
+  UserDto,
+} from "./generated/types.gen";
+import { ItemId } from "./ids";
+import type { ServerUrl, UserId } from "./ids";
 
 /** A signed-in client (see createJellyfinClient) and the user it acts for. */
 export interface LibraryContext {
@@ -235,6 +244,270 @@ export const episodesQuery = (ctx: LibraryContext, seriesId: ItemId, seasonId: I
       });
 
       return data.Items ?? [];
+    },
+  });
+
+// The stage's lists: every image a card, a carousel slide or a title page may draw, and the
+// original title and sort name it shows and orders by.
+const STAGE_IMAGES: ImageType[] = ["Primary", "Backdrop", "Logo", "Thumb"];
+const STAGE_FIELDS: ItemFields[] = ["Overview", "OriginalTitle", "SortName"];
+const listed = { enableImageTypes: STAGE_IMAGES, imageTypeLimit: 1, fields: STAGE_FIELDS };
+
+const CONTINUE_LIMIT = 24;
+const SEARCH_LIMIT = 24;
+const EPISODE_HITS = 12;
+const PEOPLE_HITS = 12;
+
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+/** By the server's sort name (which drops "The" and the like), falling back to the name. */
+export const bySortName = (items: readonly BaseItemDto[]): BaseItemDto[] =>
+  items.toSorted((a, b) =>
+    collator.compare(a.SortName ?? a.Name ?? "", b.SortName ?? b.Name ?? "")
+  );
+
+/** Specials (0) first, then seasons in order; a season without a number goes last. */
+export const orderSeasons = (seasons: readonly BaseItemDto[]): BaseItemDto[] =>
+  seasons.toSorted(
+    (a, b) =>
+      (a.IndexNumber ?? Number.POSITIVE_INFINITY) - (b.IndexNumber ?? Number.POSITIVE_INFINITY)
+  );
+
+/**
+ * A season's own episodes, in order. With the user's "display specials within seasons" setting the
+ * server also lists specials inside a regular season; they stay in Specials (season 0) only.
+ */
+export const ownEpisodes = (
+  seasonNumber: number | null,
+  episodes: readonly BaseItemDto[]
+): BaseItemDto[] =>
+  episodes
+    .filter((episode) => seasonNumber === 0 || episode.ParentIndexNumber !== 0)
+    .toSorted(
+      (a, b) =>
+        (a.ParentIndexNumber ?? 0) - (b.ParentIndexNumber ?? 0) ||
+        (a.IndexNumber ?? Number.POSITIVE_INFINITY) - (b.IndexNumber ?? Number.POSITIVE_INFINITY)
+    );
+
+/** Resume items first, then the next-up episodes not already among them. */
+export const mergeContinue = (
+  resume: readonly BaseItemDto[],
+  nextUp: readonly BaseItemDto[]
+): BaseItemDto[] => {
+  const resuming = new Set(resume.map((item) => item.Id));
+
+  return [...resume, ...nextUp.filter((item) => !resuming.has(item.Id))];
+};
+
+/** A person from /Persons. Jellyfin has no role on the person itself, only on each credit. */
+export interface PersonHit {
+  readonly id: ItemId;
+  readonly name: string;
+}
+
+const PersonPage = z.object({
+  Items: z.array(z.object({ Id: ItemId, Name: z.string().nullish() })).nullish(),
+});
+
+const allOfType = async (
+  ctx: LibraryContext,
+  type: "Movie" | "Series",
+  signal: AbortSignal
+): Promise<BaseItemDto[]> => {
+  const { data } = await getItems({
+    client: ctx.client,
+    signal,
+    throwOnError: true,
+    query: {
+      userId: ctx.userId,
+      includeItemTypes: [type],
+      recursive: true,
+      sortBy: ["SortName"],
+      ...listed,
+    },
+  });
+
+  return bySortName(data.Items ?? []);
+};
+
+/** Every movie, by sort name. MediaSources are left out: on thousands of films they dominate the payload. */
+export const filmsQuery = (ctx: LibraryContext) =>
+  queryOptions({
+    queryKey: key(ctx, "films"),
+    queryFn: async ({ signal }) => await allOfType(ctx, "Movie", signal),
+  });
+
+/** Every series, by sort name, with its user data (unplayed count, played). */
+export const showsQuery = (ctx: LibraryContext) =>
+  queryOptions({
+    queryKey: key(ctx, "shows"),
+    queryFn: async ({ signal }) => await allOfType(ctx, "Series", signal),
+  });
+
+// Under "resume", so a finished screening refreshes it with the resume row.
+export const continueWatchingQuery = (ctx: LibraryContext) =>
+  queryOptions({
+    queryKey: key(ctx, "resume", "with-next-up"),
+    queryFn: async ({ signal }): Promise<BaseItemDto[]> => {
+      const [resume, nextUp] = await Promise.all([
+        getResumeItems({
+          client: ctx.client,
+          signal,
+          throwOnError: true,
+          query: { userId: ctx.userId, mediaTypes: ["Video"], limit: CONTINUE_LIMIT, ...listed },
+        }),
+        getNextUp({
+          client: ctx.client,
+          signal,
+          throwOnError: true,
+          query: { userId: ctx.userId, limit: CONTINUE_LIMIT, ...listed },
+        }),
+      ]);
+
+      return mergeContinue(resume.data.Items ?? [], nextUp.data.Items ?? []);
+    },
+  });
+
+/** The series and its seasons, Specials first. Under "seasons", so a screening refreshes it. */
+export const showQuery = (ctx: LibraryContext, seriesId: ItemId) =>
+  queryOptions({
+    queryKey: key(ctx, "seasons", seriesId, "show"),
+    queryFn: async ({ signal }): Promise<{ series: BaseItemDto; seasons: BaseItemDto[] }> => {
+      const [series, seasons] = await Promise.all([
+        getItem({
+          client: ctx.client,
+          signal,
+          throwOnError: true,
+          path: { itemId: seriesId },
+          query: { userId: ctx.userId },
+        }),
+        getSeasons({
+          client: ctx.client,
+          signal,
+          throwOnError: true,
+          path: { seriesId },
+          query: { userId: ctx.userId, ...listed },
+        }),
+      ]);
+
+      return { series: series.data, seasons: orderSeasons(seasons.data.Items ?? []) };
+    },
+  });
+
+/** One season's own episodes (see ownEpisodes), in order. */
+export const seasonEpisodesQuery = (
+  ctx: LibraryContext,
+  seriesId: ItemId,
+  season: { readonly id: ItemId; readonly number: number | null }
+) =>
+  queryOptions({
+    queryKey: key(ctx, "episodes", seriesId, season.id, "own"),
+    queryFn: async ({ signal }): Promise<BaseItemDto[]> => {
+      const { data } = await getEpisodes({
+        client: ctx.client,
+        signal,
+        throwOnError: true,
+        path: { seriesId },
+        query: {
+          userId: ctx.userId,
+          seasonId: season.id,
+          enableImageTypes: STAGE_IMAGES,
+          imageTypeLimit: 1,
+          fields: ["Overview", "OriginalTitle"],
+        },
+      });
+
+      return ownEpisodes(season.number, data.Items ?? []);
+    },
+  });
+
+/** The series' next episode as the server's NextUp has it (the first when nothing is watched); null when done. */
+export const seriesNextUpQuery = (ctx: LibraryContext, seriesId: ItemId) =>
+  queryOptions({
+    queryKey: key(ctx, "next-up", seriesId),
+    queryFn: async ({ signal }): Promise<BaseItemDto | null> => {
+      const { data } = await getNextUp({
+        client: ctx.client,
+        signal,
+        throwOnError: true,
+        query: { userId: ctx.userId, seriesId, limit: 1, ...listed },
+      });
+
+      return data.Items?.[0] ?? null;
+    },
+  });
+
+/** The server's own search, which matches the name and the original title. */
+export const searchQuery = (ctx: LibraryContext, term: string) =>
+  queryOptions({
+    queryKey: key(ctx, "search", term),
+    queryFn: async ({
+      signal,
+    }): Promise<{
+      shows: BaseItemDto[];
+      films: BaseItemDto[];
+      episodes: BaseItemDto[];
+      people: PersonHit[];
+    }> => {
+      const find = async (type: "Series" | "Movie" | "Episode", limit: number) => {
+        const { data } = await getItems({
+          client: ctx.client,
+          signal,
+          throwOnError: true,
+          query: {
+            userId: ctx.userId,
+            searchTerm: term,
+            includeItemTypes: [type],
+            recursive: true,
+            limit,
+            ...listed,
+          },
+        });
+
+        return data.Items ?? [];
+      };
+
+      const [shows, films, episodes, persons] = await Promise.all([
+        find("Series", SEARCH_LIMIT),
+        find("Movie", SEARCH_LIMIT),
+        find("Episode", EPISODE_HITS),
+        getPersons({
+          client: ctx.client,
+          signal,
+          throwOnError: true,
+          query: { userId: ctx.userId, searchTerm: term, limit: PEOPLE_HITS },
+        }),
+      ]);
+
+      const people = (PersonPage.parse(persons.data).Items ?? []).map((row) => ({
+        id: row.Id,
+        name: row.Name ?? "",
+      }));
+
+      return { shows, films, episodes, people };
+    },
+  });
+
+/** The shows and films a person is credited in, by sort name. */
+export const creditsQuery = (ctx: LibraryContext, personId: ItemId) =>
+  queryOptions({
+    queryKey: key(ctx, "credits", personId),
+    queryFn: async ({ signal }): Promise<BaseItemDto[]> => {
+      const { data } = await getItems({
+        client: ctx.client,
+        signal,
+        throwOnError: true,
+        query: {
+          userId: ctx.userId,
+          personIds: [personId],
+          includeItemTypes: ["Series", "Movie"],
+          recursive: true,
+          sortBy: ["SortName"],
+          ...listed,
+        },
+      });
+
+      return bySortName(data.Items ?? []);
     },
   });
 

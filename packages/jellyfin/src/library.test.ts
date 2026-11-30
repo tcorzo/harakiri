@@ -6,16 +6,24 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { BaseItemDto, MediaSourceInfo } from "./generated/types.gen";
 import { AccessToken, DeviceId, ItemId, ServerUrl, UserId } from "./ids";
 import {
+  continueWatchingQuery,
+  creditsQuery,
   episodesQuery,
+  filmsQuery,
   heroQuery,
   itemQuery,
   latestQuery,
   nextUpQuery,
+  ownEpisodes,
   publicUsersQuery,
   resumeQuery,
+  searchQuery,
+  seasonEpisodesQuery,
   seasonsQuery,
   sectionsQuery,
   serverInfoQuery,
+  seriesNextUpQuery,
+  showQuery,
 } from "./library";
 import { createJellyfinClient } from "./session";
 
@@ -36,8 +44,15 @@ const ctx = {
 
 const SERIES = ItemId.parse("0123456789abcdef0123456789abcdef");
 const SEASON = ItemId.parse("fedcba9876543210fedcba9876543210");
+const PERSON = ItemId.parse("00000000000000000000000000000abc");
+
+const LISTED =
+  "enableImageTypes=Primary&enableImageTypes=Backdrop&enableImageTypes=Logo&enableImageTypes=Thumb&imageTypeLimit=1&fields=Overview&fields=OriginalTitle&fields=SortName";
 
 const received: { url: string; auth: string | null }[] = [];
+
+/** A body for one path (`/Items`), or one path and item types (`/Items#Movie`), before the defaults. */
+const routes = new Map<string, unknown>();
 
 const hdr = {
   MediaStreams: [{ Type: "Video", Width: 3840, VideoRange: "HDR", VideoRangeType: "HDR10" }],
@@ -62,6 +77,13 @@ const mock = setupServer(
       url: `${url.pathname}${url.search}`,
       auth: request.headers.get("Authorization"),
     });
+
+    const types = url.searchParams.getAll("includeItemTypes").join(",");
+    const routed = routes.get(`${url.pathname}#${types}`) ?? routes.get(url.pathname);
+
+    if (routed !== undefined) {
+      return HttpResponse.json(routed);
+    }
 
     if (url.pathname === "/Items") {
       return HttpResponse.json(itemsBody);
@@ -91,6 +113,7 @@ describe("library queries", () => {
   afterEach(() => {
     received.length = 0;
     itemsBody = { Items: [] };
+    routes.clear();
   });
 
   afterAll(() => {
@@ -194,6 +217,127 @@ describe("library queries", () => {
     expect(received).toStrictEqual([
       { url: "/System/Info/Public", auth: null },
       { url: "/Users/Public", auth: null },
+    ]);
+  });
+
+  it("filmsQuery asks for every movie and orders it by sort name, so The Film B files under F", async () => {
+    itemsBody = {
+      Items: [
+        { Id: "b", Name: "The Film B", SortName: "Film B" },
+        { Id: "a", Name: "Film A", SortName: "Film A" },
+      ],
+    };
+    const films = await fresh().query(filmsQuery(ctx));
+    expect(films.map((film) => film.Name)).toStrictEqual(["Film A", "The Film B"]);
+    expect(received.map((request) => request.url)).toStrictEqual([
+      `/Items?userId=${USER}&includeItemTypes=Movie&recursive=true&sortBy=SortName&${LISTED}`,
+    ]);
+  });
+
+  it("continueWatchingQuery lists resume items first, then the next-up episodes not among them", async () => {
+    routes.set("/UserItems/Resume", { Items: [{ Id: "a" }, { Id: "b" }] });
+    routes.set("/Shows/NextUp", { Items: [{ Id: "b" }, { Id: "c" }] });
+    const items = await fresh().query(continueWatchingQuery(ctx));
+    expect(items.map((item) => item.Id)).toStrictEqual(["a", "b", "c"]);
+    expect(received.map((request) => request.url).toSorted()).toStrictEqual([
+      `/Shows/NextUp?userId=${USER}&limit=24&${LISTED}`,
+      `/UserItems/Resume?userId=${USER}&mediaTypes=Video&limit=24&${LISTED}`,
+    ]);
+  });
+
+  it("showQuery returns the series and its seasons, Specials first and a season without a number last", async () => {
+    routes.set(`/Shows/${SERIES}/Seasons`, {
+      Items: [
+        { Id: "s2", IndexNumber: 2 },
+        { Id: "sx" },
+        { Id: "s0", IndexNumber: 0 },
+        { Id: "s1", IndexNumber: 1 },
+      ],
+    });
+    const { series, seasons } = await fresh().query(showQuery(ctx, SERIES));
+    expect(series.Name).toBe("Fixture Film");
+    expect(seasons.map((season) => season.IndexNumber ?? null)).toStrictEqual([0, 1, 2, null]);
+    expect(received.map((request) => request.url).toSorted()).toStrictEqual([
+      `/Items/${SERIES}?userId=${USER}`,
+      `/Shows/${SERIES}/Seasons?userId=${USER}&${LISTED}`,
+    ]);
+  });
+
+  it("ownEpisodes keeps a special out of a regular season and in Specials", () => {
+    const special = { Id: "x", ParentIndexNumber: 0, IndexNumber: 1 };
+    const pilot = { Id: "y", ParentIndexNumber: 1, IndexNumber: 1 };
+    expect(ownEpisodes(1, [special, pilot]).map((episode) => episode.Id)).toStrictEqual(["y"]);
+    expect(ownEpisodes(0, [special]).map((episode) => episode.Id)).toStrictEqual(["x"]);
+  });
+
+  it("seasonEpisodesQuery asks for one season and drops the specials listed inside it", async () => {
+    routes.set(`/Shows/${SERIES}/Episodes`, {
+      Items: [
+        { Id: "e2", ParentIndexNumber: 1, IndexNumber: 2 },
+        { Id: "sp", ParentIndexNumber: 0, IndexNumber: 1 },
+        { Id: "e1", ParentIndexNumber: 1, IndexNumber: 1 },
+      ],
+    });
+
+    const episodes = await fresh().query(
+      seasonEpisodesQuery(ctx, SERIES, { id: SEASON, number: 1 })
+    );
+
+    expect(episodes.map((episode) => episode.Id)).toStrictEqual(["e1", "e2"]);
+    expect(received.map((request) => request.url)).toStrictEqual([
+      `/Shows/${SERIES}/Episodes?userId=${USER}&seasonId=${SEASON}&enableImageTypes=Primary&enableImageTypes=Backdrop&enableImageTypes=Logo&enableImageTypes=Thumb&imageTypeLimit=1&fields=Overview&fields=OriginalTitle`,
+    ]);
+  });
+
+  it("seriesNextUpQuery asks for the series' one next episode, and is null when it has none", async () => {
+    await expect(fresh().query(seriesNextUpQuery(ctx, SERIES))).resolves.toBeNull();
+    routes.set("/Shows/NextUp", { Items: [{ Id: "n" }] });
+    const next = await fresh().query(seriesNextUpQuery(ctx, SERIES));
+    expect(next?.Id).toBe("n");
+    expect(received[0]?.url).toBe(
+      `/Shows/NextUp?userId=${USER}&seriesId=${SERIES}&limit=1&${LISTED}`
+    );
+  });
+
+  it("searchQuery asks the server for shows, films, episodes and people matching the term", async () => {
+    routes.set("/Items#Series", { Items: [{ Id: "show" }] });
+    routes.set("/Items#Movie", { Items: [{ Id: "film" }] });
+    routes.set("/Items#Episode", { Items: [{ Id: "episode" }] });
+    routes.set("/Persons", {
+      Items: [{ Id: PERSON, Name: "Person 1", Type: "Person" }],
+      TotalRecordCount: 1,
+    });
+    const found = await fresh().query(searchQuery(ctx, "noir"));
+    expect({
+      shows: found.shows.map((item) => item.Id),
+      films: found.films.map((item) => item.Id),
+      episodes: found.episodes.map((item) => item.Id),
+      people: found.people,
+    }).toStrictEqual({
+      shows: ["show"],
+      films: ["film"],
+      episodes: ["episode"],
+      people: [{ id: PERSON, name: "Person 1" }],
+    });
+    expect(received.map((request) => request.url).toSorted()).toStrictEqual([
+      `/Items?userId=${USER}&searchTerm=noir&includeItemTypes=Episode&recursive=true&limit=12&${LISTED}`,
+      `/Items?userId=${USER}&searchTerm=noir&includeItemTypes=Movie&recursive=true&limit=24&${LISTED}`,
+      `/Items?userId=${USER}&searchTerm=noir&includeItemTypes=Series&recursive=true&limit=24&${LISTED}`,
+      `/Persons?userId=${USER}&searchTerm=noir&limit=12`,
+    ]);
+  });
+
+  it("creditsQuery asks for the shows and films a person is in, by sort name", async () => {
+    itemsBody = {
+      Items: [
+        { Id: "b", Type: "Movie", Name: "The Film B", SortName: "Film B" },
+        { Id: "a", Type: "Series", Name: "Show A", SortName: "Show A" },
+      ],
+    };
+    const credits = await fresh().query(creditsQuery(ctx, PERSON));
+    expect(credits.map((item) => item.Id)).toStrictEqual(["b", "a"]);
+    expect(received.map((request) => request.url)).toStrictEqual([
+      `/Items?userId=${USER}&personIds=${PERSON}&includeItemTypes=Series&includeItemTypes=Movie&recursive=true&sortBy=SortName&${LISTED}`,
     ]);
   });
 
