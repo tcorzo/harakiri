@@ -16,8 +16,13 @@ export const STARTING_MPV = "Starting mpv {binary}";
 /** Written when one of Electron's child processes (`GPU`, `Utility`, …) dies. */
 export const PROCESS_GONE = "Electron's {type} process is gone: {reason}";
 
-/** Written once per run, with the host's facts and the capabilities taken from them. */
-export const HOST_LINE = "host {facts}; capabilities {capabilities}";
+/** The run's first line, with the app's version. */
+export const RUN_STARTED =
+  "harakiri {version} on Electron {electron}, {platform}; this run logs to {path}";
+
+/** Written once, after the first page loads, when Chromium does not composite on the GPU. */
+export const SOFTWARE_COMPOSITING =
+  "Chromium composites in software (gpu_compositing {status}): the UI may stutter";
 
 /** Written for each downgrade when the player's view changes. */
 export const PLAYING_BELOW_BEST = "Playing below best: {message}";

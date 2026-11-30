@@ -32,10 +32,10 @@ shell = "bash -euo pipefail -c"
 run = "bun run --filter @harakiri/harness doctor"
 
 [tasks."htpc:check"]
-description = "Opt-in, on the HTPC only (HARAKIRI_HTPC=1 in .env): walk through the checks only the HTPC can do, with the AppImage's run log as evidence; writes .cache/htpc/<date>.md"
-# Interactive: the owner answers each item.
+description = "Opt-in, on the HTPC only (HARAKIRI_HTPC=1 in .env), over SSH: install deps, then walk through the checks only the HTPC can do, with the AppImage's run log as evidence; rewrites .cache/htpc/<date>.md after each answer"
+# Interactive: the owner answers each item. It installs the deps itself: the HTPC's clone needs no setup.
 raw = true
-run = "bun packages/harness/src/htpc/cli.ts"
+run = ["bun install --frozen-lockfile", "bun packages/harness/src/htpc/cli.ts"]
 
 [tasks.dev]
 description = "Run the desktop app with hot reload"

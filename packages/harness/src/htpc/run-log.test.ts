@@ -3,14 +3,19 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { setImmediate } from "node:timers/promises";
 
-import { PLAYING_AS, STARTING_MPV } from "@harakiri/desktop/run-log-lines";
+import {
+  PLAYING_AS,
+  RUN_STARTED,
+  SOFTWARE_COMPOSITING,
+  STARTING_MPV,
+} from "@harakiri/desktop/run-log-lines";
 import { getTextFormatter } from "@logtape/logtape";
 import type { LogLevel, LogRecord } from "@logtape/logtape";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { HTPC_REFUSAL, runHtpcCheck } from "./check";
 import type { CheckIo } from "./check";
-import { checklist } from "./checklist";
+import { checklist, logSummary } from "./checklist";
 import type { ChecklistItem } from "./checklist";
 import { newestRunLog, parseRunLog } from "./run-log";
 
@@ -33,6 +38,7 @@ const EXCERPT = String.raw`2026-11-29 20:00:00.100 +00 [INF] harakiri·app: hara
 2026-11-29 20:00:01.000 +00 [ERR] harakiri·app: Electron's 'GPU' process is gone: 'crashed'
 2026-11-29 20:00:01.500 +00 [ERR] harakiri·app: Electron's 'GPU' process is gone: 'crashed'
 2026-11-29 20:00:02.000 +00 [ERR] harakiri·app: Electron's 'Utility' process is gone: 'killed'
+2026-11-29 20:00:02.500 +00 [WRN] harakiri·app: Chromium composites in software (gpu_compositing 'disabled_software'): the UI may stutter
 2026-11-29 20:01:00.000 +00 [INF] harakiri·player: Starting mpv '/usr/bin/mpv'
 2026-11-29 20:01:00.100 +00 [DBG] harakiri·mpv: mpv: "[cplayer] Command line options: '--config-dir=/opt/htpc/.config/harakiri/mpv' '--idle=yes' '--vo=gpu-next' '--gpu-api=vulkan' '--target-colorspace-hint=auto' '--hwdec=auto-safe' '--fullscreen=yes' '--msg-level=all=v' '--force-media-title=A Film's Name' '--input-ipc-server=/tmp/harakiri-mpv-aaaaaa/ipc.sock'"
 2026-11-29 20:01:00.101 +00 [DBG] harakiri·mpv: mpv: '[cplayer] mpv v0.41.0 Copyright © 2000-2025 mpv/MPlayer/mplayer2 projects'
@@ -58,12 +64,15 @@ const formatted = (
   template: string,
   properties: Readonly<Record<string, string>>
 ): string => {
-  const [before = "", name = "", after = ""] = template.split(/\{(?<name>\w+)\}/u);
+  // Splitting on the captured name leaves text at even indices and a property name at odd ones.
+  const message = template
+    .split(/\{(?<name>\w+)\}/u)
+    .map((part, index) => (index % 2 === 0 ? part : properties[part]));
 
   const record: LogRecord = {
     category,
     level,
-    message: [before, properties[name], after],
+    message,
     rawMessage: template,
     timestamp: Date.UTC(2026, 10, 29, 20),
     properties,
@@ -74,12 +83,12 @@ const formatted = (
 
 const dirs: string[] = [];
 
-const logsDir = (names: readonly string[]): string => {
+const logsDir = (names: readonly string[], text = (_dir: string) => EXCERPT): string => {
   const dir = mkdtempSync(path.join(tmpdir(), "htpc-logs-"));
   dirs.push(dir);
 
   for (const name of names) {
-    writeFileSync(path.join(dir, name), EXCERPT);
+    writeFileSync(path.join(dir, name), text(dir));
   }
 
   return dir;
@@ -99,6 +108,10 @@ describe(parseRunLog, () => {
     expect(facts.mpvVersion).toBe("mpv v0.42.0");
   });
 
+  it("reads harakiri's version from the run's first line", () => {
+    expect(parseRunLog(EXCERPT).appVersion).toBe("0.2.0");
+  });
+
   it("reads harakiri's own lines as logtape writes them", () => {
     const text = [
       formatted(["harakiri", "player"], "info", STARTING_MPV, {
@@ -107,11 +120,22 @@ describe(parseRunLog, () => {
       formatted(["harakiri", "player", "fidelity"], "info", PLAYING_AS, {
         facts: "HDR10 · AC-3 5.1 bitstream",
       }),
+      formatted(["harakiri", "app"], "warning", SOFTWARE_COMPOSITING, {
+        status: "unavailable_software",
+      }),
+      formatted(["harakiri", "app"], "info", RUN_STARTED, {
+        version: "0.3.1",
+        electron: "45.1.0",
+        platform: "linux x64",
+        path: "/opt/htpc/.config/harakiri/logs/harakiri-2026-11-29T20-00-00-1.log",
+      }),
     ].join("");
 
     expect(parseRunLog(text)).toMatchObject({
+      appVersion: "0.3.1",
       mpvBinary: "/opt/It's here/resources/mpv/mpv",
       facts: ["HDR10", "AC-3 5.1 bitstream"],
+      softwareCompositing: "unavailable_software",
     });
   });
 
@@ -167,17 +191,17 @@ describe(parseRunLog, () => {
     expect(facts.downgrades).toStrictEqual(["Scaled down to 1920×1080 by the output."]);
   });
 
-  it("reads the host line", () => {
-    expect(parseRunLog(EXCERPT).hostLine).toBe(
-      "host {\n  gamescopeDisplay: ':0',\n  waylandDisplay: undefined,\n  desktop: [ 'gamescope' ],\n  secretBackend: undefined,\n  encryptionAvailable: false\n}; capabilities { secretStore: 'file', hdrSignalling: 'swapchain-formats' }"
-    );
+  it("reads the app's warning that Chromium composites in software", () => {
+    expect(parseRunLog(EXCERPT).softwareCompositing).toBe("disabled_software");
   });
 
   it("an empty log has no facts", () => {
     expect(parseRunLog("")).toStrictEqual({
+      appVersion: undefined,
       mpvBinary: undefined,
       mpvVersion: undefined,
       gpuProcessGone: 0,
+      softwareCompositing: undefined,
       updaterErrors: [],
       colorspaceHint: undefined,
       audioSpdif: undefined,
@@ -185,7 +209,6 @@ describe(parseRunLog, () => {
       display: undefined,
       facts: [],
       downgrades: [],
-      hostLine: undefined,
     });
   });
 });
@@ -243,6 +266,7 @@ const io = (overrides: Partial<CheckIo>): CheckIo => {
     now: () => new Date("2026-11-29T20:00:00.400Z"),
     logsDir: dir,
     home: dir,
+    save: () => {},
     done: async () => {
       await setImmediate();
     },
@@ -274,25 +298,53 @@ describe("the checklist's log reads", () => {
     expect(auto("truehd", noDowngrade)).toBeNull();
   });
 
-  it("asks every item once, in order, with the desktop sign-in after Add to Steam", () => {
+  it("asks every item once, in the README's order, with one switch to Game Mode", () => {
     expect(checklist.map((item) => item.id)).toStrictEqual([
       "updater",
-      "truehd",
+      "add-to-steam",
+      "desktop-sign-in",
       "keyring",
+      "gpu",
+      "steam-running",
+      "quick-access",
+      "overlay",
+      "bundled-mpv",
+      "truehd",
       "hdr-on",
       "hdr-off",
       "scaled",
       "game-resolution",
       "refresh",
-      "bundled-mpv",
       "fel",
-      "add-to-steam",
-      "desktop-sign-in",
-      "gpu",
-      "steam-running",
-      "quick-access",
-      "overlay",
+      "update",
     ]);
+  });
+
+  it("only the first two items are in Desktop Mode, and the sign-in item asks for the library", () => {
+    expect(checklist.find((item) => item.id === "desktop-sign-in")?.text).toBe(
+      "Switch to Game Mode (the SSH session stays) and start harakiri from Steam: the first launch opens on the library, with no second sign-in. This fails until the owner decides how a desktop sign-in carries into Game Mode (the PRD's open questions)"
+    );
+    expect(
+      checklist.filter((item) => item.text.includes("Desktop Mode")).map((item) => item.id)
+    ).toStrictEqual(["updater", "add-to-steam"]);
+  });
+
+  it("gpu fails on the software-compositing warning, though the GPU process never died", () => {
+    const noCrash = EXCERPT.split("\n")
+      .filter((line) => !line.includes("process is gone"))
+      .join("\n");
+
+    expect(auto("gpu", noCrash)).toBe(
+      "Chromium composites in software (gpu_compositing disabled_software)"
+    );
+    expect(auto("gpu", noCrash.replace(/^.*composites in software.*$/mu, ""))).toBeNull();
+    expect(auto("gpu", EXCERPT)).toBe("Electron's GPU process died 2 time(s)");
+  });
+
+  it("update reads harakiri's version, which the Shows line names", () => {
+    expect(auto("update", EXCERPT)).toBeNull();
+    expect(auto("update", "")).toBe("the run log names no harakiri version");
+    expect(logSummary(parseRunLog(EXCERPT))).toMatch(/^harakiri 0\.2\.0; mpv /u);
   });
 });
 
@@ -376,5 +428,50 @@ describe(runHtpcCheck, () => {
       "no run log started since the check began at 2026-11-29T21:00:00.000Z"
     );
     expect(run.exitCode).toBe(1);
+  });
+
+  it("saves the report after each answer, so a dropped session keeps what was answered", async () => {
+    const saves: [string, string][] = [];
+
+    await runHtpcCheck(
+      io({
+        save: (name, report) => {
+          saves.push([name, report]);
+        },
+      }),
+      items
+    );
+
+    expect(saves.map(([name]) => name)).toStrictEqual([
+      "2026-11-29T20-00-00.md",
+      "2026-11-29T20-00-00.md",
+      "2026-11-29T20-00-00.md",
+    ]);
+    expect(saves[0]?.[1].split("\n").slice(0, 6)).toStrictEqual([
+      "# HTPC check",
+      "",
+      "Started 2026-11-29T20:00:00.400Z. 1 of 1 passed. 2 of 3 not answered.",
+      "",
+      "## manual (Phase 5): pass",
+      "",
+    ]);
+    expect(saves[2]?.[1]).toContain("Started 2026-11-29T20:00:00.400Z. 3 of 3 passed.\n");
+  });
+
+  it("the report names every path under the home from ~, the mpv binary too", async () => {
+    const dir = logsDir(
+      ["harakiri-2026-11-29T20-00-00-200.log"],
+      (home) =>
+        `2026-11-29 20:01:00.000 +00 [INF] harakiri·player: Starting mpv '${home}/mpv/build/mpv'\n`
+    );
+
+    const run = await runHtpcCheck(io({ logsDir: dir, home: `${dir}/` }), [
+      { id: "mpv", phase: "8", text: "mpv", auto: (facts) => `started ${facts.mpvBinary}` },
+    ]);
+
+    expect(run.report).not.toContain(dir);
+    expect(run.report).toContain("- Log: started ~/mpv/build/mpv\n");
+    expect(run.report).toContain("- Run log: ~/harakiri-2026-11-29T20-00-00-200.log,");
+    expect(run.report).toContain("- Shows: harakiri of no version; mpv ~/mpv/build/mpv; ");
   });
 });

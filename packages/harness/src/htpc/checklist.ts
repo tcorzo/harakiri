@@ -25,21 +25,83 @@ const displayText = (facts: RunLogFacts): string =>
 const noDowngrade = (facts: RunLogFacts): string | null =>
   facts.downgrades.length === 0 ? null : `Playing below best: ${facts.downgrades.join(" ")}`;
 
-/** The checks Phases 1 to 10 deferred to the HTPC, and #20's open items, in the order to do them. */
+/**
+ * The checks Phases 1 to 10 deferred to the HTPC, and #20's open items, in the order to do them:
+ * the README's own flow, from a fresh install in Desktop Mode, through one switch to Game Mode.
+ * Each item's text states what it needs first.
+ */
 export const checklist: readonly ChecklistItem[] = [
   {
     id: "updater",
     phase: "1",
-    text: "The AppImage from the release starts, and the updater logs no ERR",
+    text: "In Desktop Mode, from a fresh start: harakiri not in Steam (remove its shortcut) and signed out (Settings). Open Steam, then start the release's AppImage from where it will stay, say `~/Applications`: it starts, and the updater logs no ERR",
     auto: (facts) =>
       facts.updaterErrors.length === 0
         ? null
         : `the updater logged ${facts.updaterErrors.length} error(s), the first: ${facts.updaterErrors[0]}`,
   },
   {
+    id: "add-to-steam",
+    phase: "10",
+    text: `Still in Desktop Mode: sign in to your server, then choose "Add to Steam" on the library's card. It adds harakiri with its artwork, without a Steam restart, and Steam keeps the script as the target`,
+  },
+  {
+    id: "desktop-sign-in",
+    phase: "5, 10",
+    text: "Switch to Game Mode (the SSH session stays) and start harakiri from Steam: the first launch opens on the library, with no second sign-in. This fails until the owner decides how a desktop sign-in carries into Game Mode (the PRD's open questions)",
+  },
+  {
+    id: "keyring",
+    phase: "5",
+    text: `In Game Mode: if harakiri asked to sign in, sign in with the gamepad. Quit, then start it from Steam again: it opens on the library, and Settings shows "Signed in on this device without a keyring"`,
+  },
+  {
+    id: "gpu",
+    phase: "10",
+    text: "Started from the shortcut, the UI is GPU-rendered",
+    auto: (facts) =>
+      first(
+        facts.gpuProcessGone === 0
+          ? null
+          : `Electron's GPU process died ${facts.gpuProcessGone} time(s)`,
+        facts.softwareCompositing === undefined
+          ? null
+          : `Chromium composites in software (gpu_compositing ${facts.softwareCompositing})`
+      ),
+  },
+  {
+    id: "steam-running",
+    phase: "10",
+    text: `Play a film: Steam shows harakiri as running, and its "Stop" closes harakiri and mpv. Then start harakiri from Steam again`,
+  },
+  {
+    id: "quick-access",
+    phase: "10",
+    text: "While a film plays, the Quick Access menu opens over harakiri and mpv",
+  },
+  {
+    id: "overlay",
+    phase: "8",
+    text: "While a film plays, the Steam overlay does not draw over mpv (expected: mpv starts without `LD_PRELOAD`); say whether that matters",
+  },
+  {
+    id: "bundled-mpv",
+    phase: "8",
+    text: "No distrobox wrapper on `PATH`; the last play used the bundled mpv 0.42",
+    auto: (facts) =>
+      first(
+        facts.mpvBinary?.endsWith("resources/mpv/mpv") === true
+          ? null
+          : `mpv started from ${facts.mpvBinary ?? "nowhere: no Starting mpv line"}, not the bundle`,
+        facts.mpvVersion?.startsWith("mpv v0.42.") === true
+          ? null
+          : `mpv reports ${facts.mpvVersion ?? "no version"}, not mpv v0.42`
+      ),
+  },
+  {
     id: "truehd",
     phase: "2, 8",
-    text: "A TrueHD film shows Dolby TrueHD on the receiver",
+    text: "Play a TrueHD film: the receiver shows Dolby TrueHD",
     // mpv's command line says what the play started with; a step-down over IPC later shows only
     // as a downgrade.
     auto: (facts) => {
@@ -56,14 +118,9 @@ export const checklist: readonly ChecklistItem[] = [
     },
   },
   {
-    id: "keyring",
-    phase: "5",
-    text: "In Game Mode: sign in, quit, launch again: harakiri opens on the library; Settings shows the no-keyring line",
-  },
-  {
     id: "hdr-on",
     phase: "6",
-    text: "With Steam's HDR on, an HDR10 film reaches the TV as HDR (TV banner) and the player shows no downgrade",
+    text: "Turn on HDR in Steam's display settings and play an HDR10 film: it reaches the TV as HDR (the TV's banner), and the player shows no downgrade",
     auto: (facts) =>
       first(
         facts.colorspaceHint === "yes"
@@ -75,18 +132,18 @@ export const checklist: readonly ChecklistItem[] = [
   {
     id: "hdr-off",
     phase: "6",
-    text: `With Steam's HDR off, the player reports "The display takes SDR only"`,
+    text: `Turn off HDR in Steam's display settings and play an HDR10 film: the player reports "The display takes SDR only". Turn HDR back on`,
   },
   {
     id: "scaled",
     phase: "6, #20",
-    text: `The output size: \`Display 0 (…)\` in the log; a 1080p output on a 4K TV shows "Scaled down to 1920×1080 by the output"`,
+    text: `Play a 4K film: the log has mpv's \`Display 0 (…)\` line, and on a 1080p output the player shows "Scaled down to 1920×1080 by the output"`,
     auto: (facts) => (facts.display === undefined ? displayText(facts) : null),
   },
   {
     id: "game-resolution",
     phase: "#20",
-    text: "Steam → harakiri → Properties → Game Resolution: Native gives a 4K output (not yet verified)",
+    text: "Set Steam → harakiri → Properties → Game Resolution to Native, start harakiri and play a 4K film: the output is 4K (not yet verified)",
     auto: (facts) => (facts.display?.width === 3840 ? null : displayText(facts)),
   },
   {
@@ -95,23 +152,9 @@ export const checklist: readonly ChecklistItem[] = [
     text: "`CUSTOM_REFRESH_RATES=60,120` and Refresh Rate 120 in Quick Access give a 120 Hz signal on the TV's own info (not yet verified)",
   },
   {
-    id: "bundled-mpv",
-    phase: "8",
-    text: "No distrobox wrapper on `PATH`; the run uses the bundled mpv 0.42",
-    auto: (facts) =>
-      first(
-        facts.mpvBinary?.endsWith("resources/mpv/mpv") === true
-          ? null
-          : `mpv started from ${facts.mpvBinary ?? "nowhere: no Starting mpv line"}, not the bundle`,
-        facts.mpvVersion?.startsWith("mpv v0.42.") === true
-          ? null
-          : `mpv reports ${facts.mpvVersion ?? "no version"}, not mpv v0.42`
-      ),
-  },
-  {
     id: "fel",
     phase: "9",
-    text: `A DV 7 FEL title: "${FEL_FACT}", no "enhancement layer dropped", NVDEC`,
+    text: `Play a DV 7 FEL title: "${FEL_FACT}", no "enhancement layer dropped", NVDEC`,
     auto: (facts) =>
       first(
         facts.facts.includes(FEL_FACT)
@@ -126,44 +169,18 @@ export const checklist: readonly ChecklistItem[] = [
       ),
   },
   {
-    id: "add-to-steam",
-    phase: "10",
-    text: `Desktop Mode and Game Mode: "Add to Steam" adds harakiri with its artwork, without a Steam restart; Steam keeps the script as the target`,
-  },
-  {
-    id: "desktop-sign-in",
-    phase: "5, 10",
-    text: "Signed in on the desktop and added to Steam: the first Game Mode launch asks to sign in once more, and the launch after that opens on the library",
-  },
-  {
-    id: "gpu",
-    phase: "10",
-    text: "From the shortcut, the UI is GPU-rendered",
+    id: "update",
+    phase: "1, 10",
+    text: `Needs a release newer than the running one; without one, answer no. In Game Mode, choose "Restart to update" in Settings: harakiri comes back, and Steam still shows it running. Quit, then start it from Steam again: the Shows line names the new version`,
     auto: (facts) =>
-      facts.gpuProcessGone === 0
-        ? null
-        : `Electron's GPU process died ${facts.gpuProcessGone} time(s)`,
-  },
-  {
-    id: "steam-running",
-    phase: "10",
-    text: `Steam shows harakiri as running; "Stop" closes harakiri and mpv`,
-  },
-  {
-    id: "quick-access",
-    phase: "10",
-    text: "The Quick Access menu opens over harakiri and mpv",
-  },
-  {
-    id: "overlay",
-    phase: "8",
-    text: "The Steam overlay does not draw over mpv (expected: mpv starts without `LD_PRELOAD`); say whether that matters",
+      facts.appVersion === undefined ? "the run log names no harakiri version" : null,
   },
 ];
 
 /** One line of what the log shows, for the owner to read next to the question. */
 export const logSummary = (facts: RunLogFacts): string =>
   [
+    `harakiri ${facts.appVersion ?? "of no version"}`,
     `mpv ${facts.mpvBinary ?? "not started"}${facts.mpvVersion === undefined ? "" : ` (${facts.mpvVersion})`}`,
     displayText(facts),
     `hwdec ${facts.hwdec ?? "none"}`,
@@ -172,4 +189,5 @@ export const logSummary = (facts: RunLogFacts): string =>
     `facts ${facts.facts.length === 0 ? "none" : facts.facts.join(" · ")}`,
     `downgrades ${facts.downgrades.length === 0 ? "none" : facts.downgrades.join(" ")}`,
     `GPU process gone ${facts.gpuProcessGone}×`,
+    `software compositing ${facts.softwareCompositing ?? "none"}`,
   ].join("; ");

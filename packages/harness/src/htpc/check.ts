@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import path from "node:path";
 
 import { checklist, logSummary } from "./checklist";
 import type { ChecklistItem } from "./checklist";
@@ -30,6 +29,11 @@ export interface CheckIo {
   readonly logsDir: string;
   /** The home directory, which the report names `~`. */
   readonly home: string;
+  /**
+   * Keeps the report so far, under `.cache/htpc/<reportName>`. Called after each answer, so a
+   * dropped session keeps what was answered.
+   */
+  readonly save: (reportName: string, report: string) => void;
   /** Shows the item and waits until the owner has done it. */
   readonly done: (item: ChecklistItem) => Promise<void>;
   /** Shows the log's evidence and asks the owner whether the item passed. */
@@ -44,10 +48,11 @@ export interface CheckRun {
   readonly exitCode: number;
 }
 
-const fromHome = (home: string, file: string): string => {
-  const relative = path.relative(home, file);
+/** Names each path under `home` from `~`: the report goes to a public issue. */
+const fromHome = (home: string, text: string): string => {
+  const root = home.replace(/\/+$/u, "");
 
-  return relative.startsWith("..") || path.isAbsolute(relative) ? file : `~/${relative}`;
+  return root === "" ? text : text.replaceAll(`${root}/`, "~/");
 };
 
 const evidenceOf = (item: ChecklistItem, logsDir: string, startedAt: Date): Evidence => {
@@ -77,8 +82,14 @@ const logLine = (auto: string | null | undefined): string => {
   return auto ?? "agrees";
 };
 
-const renderReport = (startedAt: Date, results: readonly ItemResult[], home: string): string => {
+const renderReport = (
+  startedAt: Date,
+  results: readonly ItemResult[],
+  total: number,
+  home: string
+): string => {
   const failed = results.filter((result) => !result.passed).length;
+  const unanswered = total - results.length;
 
   const sections = results.map(({ item, passed, evidence }) =>
     [
@@ -88,24 +99,29 @@ const renderReport = (startedAt: Date, results: readonly ItemResult[], home: str
       "",
       `- Answer: ${passed ? "yes" : "no"}`,
       `- Log: ${logLine(evidence.auto)}`,
-      `- Run log: ${evidence.log === null ? "none since the check began" : `${fromHome(home, evidence.log.path)}, started ${evidence.log.startedAt.toISOString()}`}`,
+      `- Run log: ${evidence.log === null ? "none since the check began" : `${evidence.log.path}, started ${evidence.log.startedAt.toISOString()}`}`,
       ...(evidence.summary === undefined ? [] : [`- Shows: ${evidence.summary}`]),
     ].join("\n")
   );
 
-  return [
-    "# HTPC check",
-    "",
-    `Started ${startedAt.toISOString()}. ${results.length - failed} of ${results.length} passed.`,
-    "",
-    ...sections.flatMap((section) => [section, ""]),
-  ].join("\n");
+  const status = `Started ${startedAt.toISOString()}. ${results.length - failed} of ${results.length} passed.`;
+
+  return fromHome(
+    home,
+    [
+      "# HTPC check",
+      "",
+      unanswered === 0 ? status : `${status} ${unanswered} of ${total} not answered.`,
+      "",
+      ...sections.flatMap((section) => [section, ""]),
+    ].join("\n")
+  );
 };
 
 /**
  * Walks the owner through `items` on the HTPC: each item is done, then judged by the owner with
  * the newest run log since the check began as evidence. A failed item fails the run, and the
- * rest are still asked.
+ * rest are still asked. The report is saved after each answer; a rerun starts over.
  */
 export const runHtpcCheck = async (
   io: CheckIo,
@@ -116,6 +132,7 @@ export const runHtpcCheck = async (
   }
 
   const startedAt = io.now();
+  const reportName = `${startedAt.toISOString().slice(0, 19).replaceAll(":", "-")}.md`;
   const results: ItemResult[] = [];
 
   for (const item of items) {
@@ -125,12 +142,13 @@ export const runHtpcCheck = async (
     // oxlint-disable-next-line eslint/no-await-in-loop -- the owner answers one item at a time
     const passed = await io.passed(item, evidence);
     results.push({ item, passed, evidence });
+    io.save(reportName, renderReport(startedAt, results, items.length, io.home));
   }
 
   return {
     results,
-    reportName: `${startedAt.toISOString().slice(0, 19).replaceAll(":", "-")}.md`,
-    report: renderReport(startedAt, results, io.home),
+    reportName,
+    report: renderReport(startedAt, results, items.length, io.home),
     exitCode: results.every((result) => result.passed) ? 0 : 1,
   };
 };

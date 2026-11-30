@@ -3,11 +3,12 @@ import path from "node:path";
 
 import {
   FACT_SEPARATOR,
-  HOST_LINE,
   PLAYING_AS,
   PLAYING_BELOW_BEST,
   PROCESS_GONE,
   RUN_LOG_NAME,
+  RUN_STARTED,
+  SOFTWARE_COMPOSITING,
   STARTING_MPV,
   UPDATES_CATEGORY,
 } from "@harakiri/desktop/run-log-lines";
@@ -28,11 +29,15 @@ export interface DisplayLine {
  * facts and downgrades) are the last play's: each `Starting mpv` line starts them afresh.
  */
 export interface RunLogFacts {
+  /** harakiri's version, from the run's first line. */
+  readonly appVersion: string | undefined;
   readonly mpvBinary: string | undefined;
   /** As mpv prints it, e.g. `mpv v0.42.0`. */
   readonly mpvVersion: string | undefined;
   /** How often Electron's GPU process died in the run. */
   readonly gpuProcessGone: number;
+  /** The `gpu_compositing` status when the app warned that Chromium composites in software. */
+  readonly softwareCompositing: string | undefined;
   /** The first line of each error the updater logged in the run. */
   readonly updaterErrors: readonly string[];
   /** `--target-colorspace-hint` on mpv's command line. */
@@ -46,8 +51,6 @@ export interface RunLogFacts {
   readonly facts: readonly string[];
   /** The downgrades the player reported with those facts. */
   readonly downgrades: readonly string[];
-  /** The whole `host … capabilities …` line, over all its lines. */
-  readonly hostLine: string | undefined;
 }
 
 interface LogRecord {
@@ -128,7 +131,8 @@ const firstLine = (message: string): string => {
 
 const startingMpv = templateMatcher(STARTING_MPV);
 const processGone = templateMatcher(PROCESS_GONE);
-const hostLine = templateMatcher(HOST_LINE);
+const runStarted = templateMatcher(RUN_STARTED);
+const softwareCompositing = templateMatcher(SOFTWARE_COMPOSITING);
 const playingAs = templateMatcher(PLAYING_AS);
 const playingBelowBest = templateMatcher(PLAYING_BELOW_BEST);
 const mpvLine = templateMatcher(MPV_LOG_LINE);
@@ -194,7 +198,8 @@ export const parseRunLog = (text: string): RunLogFacts => {
   let play: Play = { facts: [], downgrades: [] };
   let gpuProcessGone = 0;
   const updaterErrors: string[] = [];
-  let host: string | undefined;
+  let appVersion: string | undefined;
+  let software: string | undefined;
 
   for (const record of records(text)) {
     if (
@@ -214,9 +219,8 @@ export const parseRunLog = (text: string): RunLogFacts => {
       gpuProcessGone += 1;
     }
 
-    if (host === undefined && hostLine(record.message) !== null) {
-      host = record.message;
-    }
+    appVersion ??= runStarted(record.message)?.[0];
+    software ??= softwareCompositing(record.message)?.[0];
 
     const facts = playingAs(record.message)?.[0];
 
@@ -240,9 +244,11 @@ export const parseRunLog = (text: string): RunLogFacts => {
   }
 
   return {
+    appVersion,
     mpvBinary: play.mpvBinary,
     mpvVersion: play.mpvVersion,
     gpuProcessGone,
+    softwareCompositing: software,
     updaterErrors,
     colorspaceHint: play.colorspaceHint,
     audioSpdif: play.audioSpdif,
@@ -250,7 +256,6 @@ export const parseRunLog = (text: string): RunLogFacts => {
     display: play.display,
     facts: play.facts,
     downgrades: play.downgrades,
-    hostLine: host,
   };
 };
 

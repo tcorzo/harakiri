@@ -17,9 +17,16 @@ const LOGS_DIR = path.join(
 
 const REPORT_DIR = path.resolve(import.meta.dirname, "../../../../.cache/htpc");
 
-/** Ctrl-C at a prompt stops the check without a result file. */
+/** The result file the check last wrote, once the first item is answered. */
+let saved: string | undefined;
+
+/** Ctrl-C at a prompt stops the check; the result file keeps the answers so far. */
 const stop = (): never => {
-  cancel("Stopped: no result file written.");
+  cancel(
+    saved === undefined
+      ? "Stopped before the first answer: no result file written."
+      : `Stopped. The answers so far are in ${saved}. A rerun starts over.`
+  );
   process.exit(130);
 };
 
@@ -33,8 +40,11 @@ const evidenceLine = (evidence: Evidence): string => {
 
 const main = async (): Promise<number> => {
   intro("harakiri HTPC check");
+  log.info(
+    "Run this over SSH from a phone or a laptop: switching to Game Mode ends the desktop session, and any terminal in it. The result file is rewritten after each answer; a rerun starts over."
+  );
   log.warn(
-    "Quit harakiri now and start it again once the first item shows: only run logs started after the check began count."
+    "Quit harakiri now, and start it only when an item says so: only run logs started after the check began count."
   );
 
   const run = await runHtpcCheck({
@@ -42,6 +52,11 @@ const main = async (): Promise<number> => {
     now: () => new Date(),
     logsDir: LOGS_DIR,
     home: homedir(),
+    save: (reportName, report) => {
+      mkdirSync(REPORT_DIR, { recursive: true });
+      saved = path.join(REPORT_DIR, reportName);
+      writeFileSync(saved, report);
+    },
     done: async (item) => {
       log.step(`${item.id} (Phase ${item.phase}): ${item.text}`);
       const ready = await text({ message: "Do it now, then press Enter", defaultValue: "" });
@@ -63,9 +78,7 @@ const main = async (): Promise<number> => {
     },
   });
 
-  mkdirSync(REPORT_DIR, { recursive: true });
   const reportPath = path.join(REPORT_DIR, run.reportName);
-  writeFileSync(reportPath, run.report);
   const failed = run.results.filter((result) => !result.passed).map((result) => result.item.id);
   outro(
     failed.length === 0
