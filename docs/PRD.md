@@ -100,7 +100,7 @@ Playback runs in mpv's own fullscreen window, which is required for HDR.
 
 Acceptance:
 
-- Every fixture class in the census list plays: DV 5, DV 7 (base layer plus RPU), DV 8.1, HDR10, HDR10+, SDR H.264, Hi10P, AV1, VC-1, and MPEG-TS.
+- Every fixture class in the census list plays: DV 5, DV 7 (with its enhancement layer), DV 8.1, HDR10, HDR10+, SDR H.264, Hi10P, AV1, VC-1, and MPEG-TS.
 - The harness tiers in "How harakiri proves fidelity" pass for picture and sound.
 - Quitting the player returns to the title page with the resume position updated.
 
