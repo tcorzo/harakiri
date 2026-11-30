@@ -1,10 +1,11 @@
 import type { BaseItemDto } from "@harakiri/jellyfin/generated";
 import { doesFocusableExist, getCurrentFocusKey } from "@noriginmedia/norigin-spatial-navigation";
 import type { QueryClient } from "@tanstack/react-query";
+import { noop } from "es-toolkit";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import type { LauncherStatus } from "../../../shared/bridge";
+import type { LauncherStatus, PlayerEvent } from "../../../shared/bridge";
 import {
   continueWatchingQuery,
   featuredQuery,
@@ -28,7 +29,7 @@ import {
 import { expectPaths } from "../test/dpad";
 import { idOf, rawFilm, rawSeries } from "../test/items";
 import { startSpatial, stopSpatial } from "../test/spatial";
-import { renderStage, stageSession, titleAt } from "../test/stage";
+import { renderStage, stageBridge, stageSession, titleAt } from "../test/stage";
 import { focusFirst } from "../ui/focus";
 import { rootRem } from "../ui/marks";
 import { heroBarKey, heroFilmKey, homeLayout, homeRowIds } from "./home";
@@ -135,6 +136,9 @@ describe("Home", () => {
       { from: detailsKey, press: ["up"], lands: destinationKey("shows") },
       { from: destinationKey("home"), press: ["down"], lands: playKey },
       { from: settingsKey, press: ["down"], lands: playKey },
+      // The e2e's way into Settings.
+      { from: destinationKey("search"), press: ["right"], lands: destinationKey("shows") },
+      { from: destinationKey("shows"), press: ["right"], lands: settingsKey },
       { from: playKey, press: ["left"], lands: playKey },
       { from: detailsKey, press: ["right"], lands: detailsKey },
       { from: playKey, press: ["down"], lands: heroFilmKey(0) },
@@ -152,6 +156,65 @@ describe("Home", () => {
 
     await expect.poll(() => router.state.location.pathname).toBe(`/screening/${idOf(onStage)}`);
     expect(router.state.location.search).toMatchObject({ start: 18_000_000_000, after: "title" });
+  });
+
+  it("leaves the screening for the title page, and one Back from it lands on Home", async () => {
+    const listeners: ((event: PlayerEvent) => void)[] = [];
+
+    const { router } = await renderStage({
+      at: destinationPath.home,
+      seed: seedHome(library),
+      bridge: {
+        player: {
+          ...stageBridge.player,
+          prepare: async () =>
+            await Promise.resolve({
+              facts: [],
+              downgrades: [],
+              transcodeReasons: [],
+              unreadable: false,
+            }),
+          play: async () => {
+            await Promise.resolve();
+          },
+          stop: async () => {
+            await Promise.resolve();
+          },
+          onEvent: (listener) => {
+            listeners.push(listener);
+
+            return noop;
+          },
+        },
+      },
+    });
+
+    await expect.poll(getCurrentFocusKey).toBe(playKey);
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => router.state.location.pathname).toBe(`/screening/${idOf(onStage)}`);
+    await expect.poll(() => listeners.length).toBe(1);
+
+    for (const listener of listeners) {
+      listener({
+        phase: "stopped",
+        itemId: idOf(onStage),
+        positionTicks: 36_000_000_000,
+        facts: [],
+        downgrades: [],
+        transcodeReasons: [],
+        unreadable: false,
+      });
+    }
+
+    await expect.poll(() => router.state.location.pathname).toBe(titleAt(idOf(onStage)));
+    expect({ ...router.state.location.search }).toStrictEqual({ from: "home" });
+    await expect
+      .element(page.getByRole("button", { name: "Home" }))
+      .toHaveAttribute("aria-current", "page");
+
+    await userEvent.keyboard("{Escape}");
+
+    await expect.poll(() => router.state.location.pathname).toBe(destinationPath.home);
   });
 
   it("lands on Play when the card a title was opened from has left its row", async () => {

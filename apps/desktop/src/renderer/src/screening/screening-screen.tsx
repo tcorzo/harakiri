@@ -14,7 +14,8 @@ import { nextEpisodeQuery, refetchWhenReported, titleQuery } from "../data/queri
 import { useSignedIn } from "../data/session";
 import { useActionHandler } from "../input/handlers";
 import { inputMode } from "../input/mode";
-import { backdropUrl } from "../library/stage";
+import { titlePath } from "../stage/destinations";
+import { backdropUrl } from "../stage/wash";
 import { PlayAction, QuietAction } from "../ui/actions";
 import { focusFirst } from "../ui/focus";
 import { Notice, StateMark } from "../ui/marks";
@@ -233,12 +234,21 @@ export const ScreeningScreen = () => {
     router.history.back();
   };
 
-  /** After playback: the title page, which refetches the resume point once the server holds it. */
+  /**
+   * After playback: the title page, which refetches the resume point once the server holds it. Only
+   * Home's carousel plays without a title page behind it, so the page it replaces the screening with
+   * opens over Home, and its Back returns there.
+   */
   const leaveAfterPlayback = (): void => {
     inputMode.getState().setMode("ui");
 
     if (search.after === "title") {
-      void router.navigate({ to: "/title/$id", params: { id }, replace: true });
+      void router.navigate({
+        to: titlePath,
+        params: { id },
+        search: { from: "home" },
+        replace: true,
+      });
     } else {
       router.history.back();
     }

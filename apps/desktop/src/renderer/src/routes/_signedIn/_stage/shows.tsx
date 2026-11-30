@@ -6,7 +6,7 @@ import { Browse } from "../../../screens/browse";
 
 const Shows = () => <Browse kind="shows" />;
 
-export const Route = createFileRoute("/_signedIn/next/shows")({
+export const Route = createFileRoute("/_signedIn/_stage/shows")({
   staticData: { destination: "shows" },
   loader: ({ context: { queryClient, signedIn } }) => {
     // Both at once, so the shows in progress never wait for the shows to arrive first.

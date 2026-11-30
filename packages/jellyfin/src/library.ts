@@ -32,12 +32,6 @@ export interface LibraryContext {
   readonly userId: UserId;
 }
 
-export interface ProgrammeSection {
-  readonly id: string;
-  readonly title: string;
-  readonly items: readonly BaseItemDto[];
-}
-
 const HERO_POOL = 12;
 const HERO_FILMS = 5;
 
@@ -45,11 +39,6 @@ const isHdr = (item: BaseItemDto): boolean =>
   (classifyFidelity(item.MediaSources?.[0])?.picture.range ?? "SDR") !== "SDR";
 
 const ROW_LIMIT = 16;
-const SECTION_COUNT = 6;
-const SECTION_ITEMS = 20;
-
-const POSTER: ImageType[] = ["Primary"];
-const LANDSCAPE: ImageType[] = ["Primary", "Thumb", "Backdrop"];
 
 // The stage's lists: every image a card, a carousel slide or a title page may draw, and the
 // original title and sort name it shows and orders by.
@@ -93,47 +82,6 @@ export const heroQuery = (ctx: LibraryContext) =>
     },
   });
 
-export const resumeQuery = (ctx: LibraryContext) =>
-  queryOptions({
-    queryKey: key(ctx, "resume"),
-    queryFn: async ({ signal }): Promise<BaseItemDto[]> => {
-      const { data } = await getResumeItems({
-        client: ctx.client,
-        signal,
-        throwOnError: true,
-        query: {
-          userId: ctx.userId,
-          mediaTypes: ["Video"],
-          enableImageTypes: LANDSCAPE,
-          imageTypeLimit: 1,
-          limit: ROW_LIMIT,
-        },
-      });
-
-      return data.Items ?? [];
-    },
-  });
-
-export const nextUpQuery = (ctx: LibraryContext) =>
-  queryOptions({
-    queryKey: key(ctx, "next-up"),
-    queryFn: async ({ signal }): Promise<BaseItemDto[]> => {
-      const { data } = await getNextUp({
-        client: ctx.client,
-        signal,
-        throwOnError: true,
-        query: {
-          userId: ctx.userId,
-          enableImageTypes: LANDSCAPE,
-          imageTypeLimit: 1,
-          limit: ROW_LIMIT,
-        },
-      });
-
-      return data.Items ?? [];
-    },
-  });
-
 // Films and shows, not episodes: the server counts each episode against the limit
 // before grouping them by series, so a batch of new episodes empties the row.
 export const latestQuery = (ctx: LibraryContext) =>
@@ -156,47 +104,6 @@ export const latestQuery = (ctx: LibraryContext) =>
     },
   });
 
-// Grouped from one /Items page rather than /Genres: the server fills its genre
-// index only at the end of a library scan, while items carry Genres at once.
-export const sectionsQuery = (ctx: LibraryContext) =>
-  queryOptions({
-    queryKey: key(ctx, "sections"),
-    staleTime: Number.POSITIVE_INFINITY,
-    queryFn: async ({ signal }): Promise<ProgrammeSection[]> => {
-      const { data } = await getItems({
-        client: ctx.client,
-        signal,
-        throwOnError: true,
-        query: {
-          userId: ctx.userId,
-          includeItemTypes: ["Movie", "Series"],
-          recursive: true,
-          fields: ["Genres"],
-          enableImageTypes: POSTER,
-          imageTypeLimit: 1,
-          sortBy: ["Random"],
-        },
-      });
-
-      const byGenre = new Map<string, BaseItemDto[]>();
-
-      for (const item of data.Items ?? []) {
-        for (const genre of item.Genres ?? []) {
-          byGenre.set(genre, [...(byGenre.get(genre) ?? []), item]);
-        }
-      }
-
-      return [...byGenre]
-        .toSorted(([a, left], [b, right]) => right.length - left.length || a.localeCompare(b))
-        .slice(0, SECTION_COUNT)
-        .map(([genre, items]) => ({
-          id: `genre:${genre}`,
-          title: genre,
-          items: items.slice(0, SECTION_ITEMS),
-        }));
-    },
-  });
-
 /** The full item: MediaSources, People, Overview and UserData come back by default. */
 export const itemQuery = (ctx: LibraryContext, itemId: ItemId) =>
   queryOptions({
@@ -211,44 +118,6 @@ export const itemQuery = (ctx: LibraryContext, itemId: ItemId) =>
       });
 
       return data;
-    },
-  });
-
-export const seasonsQuery = (ctx: LibraryContext, seriesId: ItemId) =>
-  queryOptions({
-    queryKey: key(ctx, "seasons", seriesId),
-    queryFn: async ({ signal }): Promise<BaseItemDto[]> => {
-      const { data } = await getSeasons({
-        client: ctx.client,
-        signal,
-        throwOnError: true,
-        path: { seriesId },
-        query: { userId: ctx.userId, enableImageTypes: POSTER, imageTypeLimit: 1 },
-      });
-
-      return data.Items ?? [];
-    },
-  });
-
-export const episodesQuery = (ctx: LibraryContext, seriesId: ItemId, seasonId: ItemId) =>
-  queryOptions({
-    queryKey: key(ctx, "episodes", seriesId, seasonId),
-    queryFn: async ({ signal }): Promise<BaseItemDto[]> => {
-      const { data } = await getEpisodes({
-        client: ctx.client,
-        signal,
-        throwOnError: true,
-        path: { seriesId },
-        query: {
-          userId: ctx.userId,
-          seasonId,
-          fields: ["Overview"],
-          enableImageTypes: POSTER,
-          imageTypeLimit: 1,
-        },
-      });
-
-      return data.Items ?? [];
     },
   });
 

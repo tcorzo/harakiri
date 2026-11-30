@@ -79,14 +79,14 @@ describe("the series page", () => {
   afterEach(stopSpatial);
 
   it("is a landmark named by the series", async () => {
-    await renderStage({ at: `/next/title/${seriesId}?from=home`, seed: seedSeries(nextUp) });
+    await renderStage({ at: `/title/${seriesId}?from=home`, seed: seedSeries(nextUp) });
 
     await expect.element(page.getByRole("main", { name: "Series 1" })).toBeVisible();
   });
 
   it("names the next episode on Play, focused on arrival, with no request of its own", async () => {
     const { requests } = await renderStage({
-      at: `/next/title/${seriesId}?from=home`,
+      at: `/title/${seriesId}?from=home`,
       seed: seedSeries(nextUp),
     });
 
@@ -99,7 +99,7 @@ describe("the series page", () => {
   });
 
   it("reads top to bottom: Play, the season select, the episodes at Next up", async () => {
-    await renderStage({ at: `/next/title/${seriesId}?from=home`, seed: seedSeries(nextUp) });
+    await renderStage({ at: `/title/${seriesId}?from=home`, seed: seedSeries(nextUp) });
     await expect.poll(getCurrentFocusKey).toBe(playKey);
 
     await expectPaths([
@@ -116,13 +116,13 @@ describe("the series page", () => {
   });
 
   it("goes up from Play to the destination the page opened over", async () => {
-    await renderStage({ at: `/next/title/${seriesId}?from=shows`, seed: seedSeries(nextUp) });
+    await renderStage({ at: `/title/${seriesId}?from=shows`, seed: seedSeries(nextUp) });
 
     await expectPaths([{ from: playKey, press: ["up"], lands: "a-dest-shows" }]);
   });
 
   it("lists the seasons in the sheet with Specials last, and Back closes it as it was", async () => {
-    await renderStage({ at: `/next/title/${seriesId}?from=home`, seed: seedSeries(nextUp) });
+    await renderStage({ at: `/title/${seriesId}?from=home`, seed: seedSeries(nextUp) });
 
     await expect.poll(() => focusFirst(selectKey)).toBe(true);
     await userEvent.keyboard("{Enter}");
@@ -151,7 +151,7 @@ describe("the series page", () => {
   });
 
   it("shows a season chosen in the sheet and focuses its first unseen episode", async () => {
-    await renderStage({ at: `/next/title/${seriesId}?from=home`, seed: seedSeries(nextUp) });
+    await renderStage({ at: `/title/${seriesId}?from=home`, seed: seedSeries(nextUp) });
 
     await expect.poll(() => focusFirst(selectKey)).toBe(true);
     await userEvent.keyboard("{Enter}");
@@ -169,7 +169,7 @@ describe("the series page", () => {
     const episode = s2[0] ?? nextUp;
 
     await renderStage({
-      at: `/next/title/${seriesId}?from=search&episode=${idOf(episode)}`,
+      at: `/title/${seriesId}?from=search&episode=${idOf(episode)}`,
       seed: seedSeries(nextUp),
     });
 
@@ -183,7 +183,7 @@ describe("the series page", () => {
     const resuming = rawEpisode(season1, 3, { resume: 0.5 });
 
     const { router } = await renderStage({
-      at: `/next/title/${seriesId}?from=home`,
+      at: `/title/${seriesId}?from=home`,
       seed: seedSeries(resuming),
     });
 
@@ -200,7 +200,7 @@ describe("the series page", () => {
 
     router.history.back();
 
-    await expect.poll(() => router.state.location.pathname).toBe(`/next/title/${seriesId}`);
+    await expect.poll(() => router.state.location.pathname).toBe(`/title/${seriesId}`);
     await expect.poll(getCurrentFocusKey).toBe(playKey);
   });
 
@@ -208,7 +208,7 @@ describe("the series page", () => {
     const episode = s2[1] ?? nextUp;
 
     const { router } = await renderStage({
-      at: `/next/title/${seriesId}?from=home&episode=${idOf(s2[0] ?? nextUp)}`,
+      at: `/title/${seriesId}?from=home&episode=${idOf(s2[0] ?? nextUp)}`,
       seed: seedSeries(nextUp),
     });
 
@@ -221,19 +221,19 @@ describe("the series page", () => {
 
     router.history.back();
 
-    await expect.poll(() => router.state.location.pathname).toBe(`/next/title/${seriesId}`);
+    await expect.poll(() => router.state.location.pathname).toBe(`/title/${seriesId}`);
     await expect.poll(getCurrentFocusKey).toBe(card(season2, episode));
   });
 
   it("offers the first episode again once the series is seen through", async () => {
-    await renderStage({ at: `/next/title/${seriesId}?from=home`, seed: seedSeries(null) });
+    await renderStage({ at: `/title/${seriesId}?from=home`, seed: seedSeries(null) });
 
     await expect.element(page.getByRole("button", { name: "Play S1 E1, Episode 1" })).toBeVisible();
   });
 
   it("takes neither Menu nor the d-pad of the page while the sheet is open", async () => {
     const { router } = await renderStage({
-      at: `/next/title/${seriesId}?from=home`,
+      at: `/title/${seriesId}?from=home`,
       seed: seedSeries(nextUp),
     });
 
@@ -244,7 +244,7 @@ describe("the series page", () => {
     await userEvent.keyboard("{ContextMenu}");
     await userEvent.keyboard("{ArrowUp}");
 
-    expect(router.state.location.pathname).toBe(`/next/title/${seriesId}`);
+    expect(router.state.location.pathname).toBe(`/title/${seriesId}`);
     await expect.element(page.getByRole("region", { name: "Seasons" })).toBeVisible();
     expect(getCurrentFocusKey()).toBe(seasonLineKey(0));
   });
@@ -253,7 +253,7 @@ describe("the series page", () => {
     const episode = s2[1] ?? nextUp;
 
     const { router } = await renderStage({
-      at: `/next/title/${seriesId}?from=home`,
+      at: `/title/${seriesId}?from=home`,
       seed: seedSeries(nextUp),
     });
 
@@ -270,7 +270,7 @@ describe("the series page", () => {
 
     router.history.back();
 
-    await expect.poll(() => router.state.location.pathname).toBe(`/next/title/${seriesId}`);
+    await expect.poll(() => router.state.location.pathname).toBe(`/title/${seriesId}`);
     // The page is where it was, and the URL never learned the episode.
     expect({ ...router.state.location.search }).toStrictEqual({ from: "home" });
     await expect
@@ -281,7 +281,7 @@ describe("the series page", () => {
 
   it("opens fresh on Next up from a destination, whatever it was left on", async () => {
     const { router } = await renderStage({
-      at: "/next/shows",
+      at: "/shows",
       seed: (queryClient, ctx) => {
         seedSeries(nextUp)(queryClient, ctx);
         queryClient.setQueryData(showsQuery(ctx).queryKey, [series]);
@@ -290,7 +290,7 @@ describe("the series page", () => {
 
     useReturns.getState().leaveTitle(seriesId, card(season2, s2[1] ?? nextUp));
     await router.navigate({
-      to: "/next/title/$id",
+      to: "/title/$id",
       params: { id: seriesId },
       search: { from: "shows" },
     });
@@ -303,7 +303,7 @@ describe("the series page", () => {
 
   it("opens on Play when the episode asked for is not on the server", async () => {
     await renderStage({
-      at: `/next/title/${seriesId}?from=home&episode=0123456789abcdef0123456789abcdef`,
+      at: `/title/${seriesId}?from=home&episode=0123456789abcdef0123456789abcdef`,
       seed: seedSeries(nextUp),
     });
 
@@ -317,11 +317,11 @@ describe("the series page", () => {
     const episode = s2[0] ?? nextUp;
 
     const { router } = await renderStage({
-      at: `/next/title/${idOf(episode)}?from=search`,
+      at: `/title/${idOf(episode)}?from=search`,
       seed: seedSeries(nextUp),
     });
 
-    await expect.poll(() => router.state.location.pathname).toBe(`/next/title/${seriesId}`);
+    await expect.poll(() => router.state.location.pathname).toBe(`/title/${seriesId}`);
     expect({ ...router.state.location.search }).toStrictEqual({
       from: "search",
       episode: idOf(episode),
@@ -333,7 +333,7 @@ describe("the series page", () => {
     const uncoded = { ...rawEpisode(season1, 3), IndexNumber: null };
 
     await renderStage({
-      at: `/next/title/${seriesId}?from=home`,
+      at: `/title/${seriesId}?from=home`,
       seed: (queryClient, ctx) => {
         seedSeries(uncoded)(queryClient, ctx);
         queryClient.setQueryData(rawItemQuery(ctx, seriesId).queryKey, {

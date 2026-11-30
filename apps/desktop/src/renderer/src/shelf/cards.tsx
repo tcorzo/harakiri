@@ -2,11 +2,11 @@ import type { ServerUrl } from "@harakiri/jellyfin";
 import { useFocusable } from "@noriginmedia/norigin-spatial-navigation";
 import type { ComponentType } from "react";
 
-import { imageUrl } from "../data/entry";
+import { episodeCode, imageUrl } from "../data/entry";
 import type { Entry, ImageRef } from "../data/entry";
 import { CheckCircleMark } from "../ui/glyphs";
 import { remPx } from "../ui/marks";
-import { episodeNumber, shortCode } from "./helpers";
+import { episodeNumber } from "./helpers";
 
 /*
  * The stage's cards. Focus is the Lift `ui/focus.css` draws on the picture (.af-pic) and the label
@@ -77,7 +77,7 @@ const SeenCorner = () => (
 const spokenName = (entry: Entry): string =>
   [
     entry.kind === "Episode" && entry.series !== null
-      ? `${entry.series.name}, ${shortCode(entry) ?? ""}, ${entry.title}`
+      ? `${entry.series.name}, ${episodeCode(entry) ?? ""}, ${entry.title}`
       : entry.title,
     entry.played ? "seen" : null,
     entry.progress === null ? null : "started",
@@ -146,7 +146,7 @@ export const StillCard = ({ entry, server, focusKey, onFocus, onPress }: CardPro
             {entry.series?.name ?? entry.title}
           </span>
           <span className="text-caption text-paper-faint ml-auto shrink-0 font-[500]">
-            {shortCode(entry)}
+            {episodeCode(entry)}
           </span>
         </span>
       ) : null}
@@ -224,7 +224,7 @@ export const SearchEpisodeCard = ({ entry, server, focusKey, onFocus, onPress }:
       </span>
       <span className="text-caption text-paper-faint -mt-2 flex gap-3 font-[500]">
         <span className="truncate">{entry.series?.name}</span>
-        <span className="shrink-0">{shortCode(entry)}</span>
+        <span className="shrink-0">{episodeCode(entry)}</span>
       </span>
     </button>
   );

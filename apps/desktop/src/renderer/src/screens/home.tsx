@@ -15,7 +15,6 @@ import {
 } from "../data/queries";
 import { useSignedIn } from "../data/session";
 import { LauncherCard, launcherAddKey } from "../launcher/launcher-card";
-import { heroHoldMs, useHeroCycle } from "../library/hero-cycle";
 import { StagePlayAction, StageQuietAction } from "../shelf/actions";
 import { posterRow, stillRow } from "../shelf/cards";
 import { shelfRowKey, shelfRowOfCard } from "../shelf/keys";
@@ -23,6 +22,7 @@ import { EntryLine } from "../shelf/notes";
 import { hasCards, RowStack } from "../shelf/rows";
 import type { StackLayout, StackRow } from "../shelf/rows";
 import { destinationKey, detailsKey, playKey, settingsKey } from "../stage/destinations";
+import { heroHoldMs, useHeroCycle } from "../stage/hero-cycle";
 import { useMoveGuard } from "../stage/moves";
 import type { Move, MoveRule } from "../stage/moves";
 import { useOpenTitle } from "../stage/navigate";

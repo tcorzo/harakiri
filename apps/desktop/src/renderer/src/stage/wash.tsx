@@ -1,8 +1,14 @@
+import type { ServerUrl } from "@harakiri/jellyfin";
 import { noop } from "es-toolkit";
 import { createContext, useContext, useEffect, useState } from "react";
 import type { RefObject } from "react";
 
-export { backdropUrl } from "../library/stage";
+import { imageUrl } from "../data/entry";
+import type { ImageRef } from "../data/entry";
+
+/** A backdrop's URL, sized to the screen's pixels and never past 4K. */
+export const backdropUrl = (server: ServerUrl, image: ImageRef): string =>
+  imageUrl(server, image, Math.min(3840, window.screen.width * (window.devicePixelRatio || 1)));
 
 /*
  * The stage's picture: the backdrop, the ink field under the type, and the top wash under the top

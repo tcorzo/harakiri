@@ -16,9 +16,9 @@ import { useMoveGuard } from "../stage/moves";
 import type { MoveRule } from "../stage/moves";
 import { useTitleArrival } from "../stage/returns";
 import { TitleMark } from "../stage/title-mark";
-import { TrackPicker } from "../title/track-picker";
 import { focusFirst } from "../ui/focus";
 import { playStandsAlone, TitleFrame } from "./title";
+import { TrackPicker } from "./track-picker";
 import { audioOptions, optionAt, startingSubtitle, subtitleOptions } from "./tracks";
 import type { TrackOption } from "./tracks";
 

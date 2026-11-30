@@ -103,9 +103,10 @@ test("while mpv plays, every pad button reaches nothing in the renderer; once it
   await expectUntouched(page, shown, userDataDir, pid);
 
   await stopInMpv(page, shown, userDataDir);
-  await tap(page, "right");
+  // Resume stands alone on its line; From the start leads the quiet line under it.
+  await tap(page, "down");
   await expectFocus(page, "Play from the start");
-  await tap(page, "left");
+  await tap(page, "up");
   await expectFocus(page, `Resume ${shown.Name}`);
   await tap(page, "b");
   expect(await focusRoute(page, cardName(spokenTitle(shown)))).toBe("/library");

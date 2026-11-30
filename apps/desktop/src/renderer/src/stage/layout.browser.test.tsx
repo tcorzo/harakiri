@@ -35,7 +35,7 @@ describe("the stage layout", () => {
   afterEach(stopSpatial);
 
   it("draws the top line with Home as the page you are on", async () => {
-    await renderStage({ at: "/next/library", seed: seedHome });
+    await renderStage({ at: "/library", seed: seedHome });
 
     const nav = page.getByRole("navigation", { name: "Destinations" });
     await expect.element(nav).toBeVisible();
@@ -52,13 +52,13 @@ describe("the stage layout", () => {
   });
 
   it("replaces the destination when one is picked on the top line", async () => {
-    const { router } = await renderStage({ at: "/next/library", seed: seedHome });
+    const { router } = await renderStage({ at: "/library", seed: seedHome });
     const { length } = router.history;
 
     await expect.poll(() => focusFirst("a-dest-movies")).toBe(true);
     await userEvent.keyboard("{Enter}");
 
-    await expect.poll(() => router.state.location.pathname).toBe("/next/movies");
+    await expect.poll(() => router.state.location.pathname).toBe("/movies");
     expect(router.history).toHaveLength(length);
     await expect
       .element(page.getByRole("button", { name: "Movies" }))
@@ -66,18 +66,18 @@ describe("the stage layout", () => {
   });
 
   it("goes Home from another destination's top line, onto the crane", async () => {
-    const { router } = await renderStage({ at: "/next/movies", seed: seedHome });
+    const { router } = await renderStage({ at: "/movies", seed: seedHome });
 
     await expect.poll(() => focusFirst("a-dest-movies")).toBe(true);
     await userEvent.keyboard("{Escape}");
 
-    await expect.poll(() => router.state.location.pathname).toBe("/next/library");
+    await expect.poll(() => router.state.location.pathname).toBe("/library");
     await expect.poll(getCurrentFocusKey).toBe("a-dest-home");
   });
 
   it("leaves a deep-linked title page for the destination it came from", async () => {
     const { router } = await renderStage({
-      at: `/next/title/${filmId}?from=shows`,
+      at: `/title/${filmId}?from=shows`,
       seed: (queryClient, ctx) => {
         // Back lands on Shows, which reads the same rows Home does.
         seedHome(queryClient, ctx);
@@ -95,7 +95,7 @@ describe("the stage layout", () => {
       .toHaveAttribute("aria-current", "page");
     await userEvent.keyboard("{Escape}");
 
-    await expect.poll(() => router.state.location.pathname).toBe("/next/shows");
+    await expect.poll(() => router.state.location.pathname).toBe("/shows");
     await expect.poll(getCurrentFocusKey).toBe("a-dest-shows");
   });
 
@@ -104,7 +104,7 @@ describe("the stage layout", () => {
     const id = idOf(film);
 
     const { router } = await renderStage({
-      at: "/next/library",
+      at: "/library",
       seed: (queryClient, ctx) => {
         seedHome(queryClient, ctx);
         queryClient.setQueryData(rawItemQuery(ctx, id).queryKey, film);
@@ -117,12 +117,12 @@ describe("the stage layout", () => {
 
     router.history.back();
 
-    await expect.poll(() => router.state.location.pathname).toBe("/next/library");
+    await expect.poll(() => router.state.location.pathname).toBe("/library");
     await expect.poll(getCurrentFocusKey).toBe(detailsKey);
   });
 
   it("asks to leave from Home's top line, and Stay goes back to it", async () => {
-    await renderStage({ at: "/next/library", seed: seedHome });
+    await renderStage({ at: "/library", seed: seedHome });
 
     await expect.poll(() => focusFirst("a-dest-home")).toBe(true);
     await userEvent.keyboard("{Escape}");
@@ -141,7 +141,7 @@ describe("the stage layout", () => {
   });
 
   it("opens Settings on Menu, pushed", async () => {
-    const { router } = await renderStage({ at: "/next/library", seed: seedHome });
+    const { router } = await renderStage({ at: "/library", seed: seedHome });
     const { length } = router.history;
 
     await expect.poll(() => focusFirst("a-play")).toBe(true);
@@ -152,7 +152,7 @@ describe("the stage layout", () => {
   });
 
   it("records a request nothing seeded, and rejects it", async () => {
-    const { requests } = await renderStage({ at: `/next/title/${filmId}?from=home` });
+    const { requests } = await renderStage({ at: `/title/${filmId}?from=home` });
 
     await expect
       .poll(() => requests)

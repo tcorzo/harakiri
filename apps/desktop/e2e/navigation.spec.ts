@@ -21,12 +21,13 @@ import {
   main,
   filmSegment,
   openLibrary,
+  stageSection,
   toFilmBar,
 } from "./support/library";
 
-/** The film on tonight's screening, read off its focused Play or Resume. */
+/** The film on tonight's screening, read off its focused Play. */
 const heroTitle = (focus: FocusedControl): string => {
-  const title = heroPlay.exec(focus.name)?.[2];
+  const title = heroPlay.exec(focus.name)?.groups?.title;
 
   if (title === undefined) {
     throw new Error(`Focus is not on the hero's Play: ${focus.name}`);
@@ -87,7 +88,7 @@ test("the arrow keys walk the hero, the rows and the title pages, and focus is n
   await press(page, "ArrowLeft", heroPlay);
 
   // Down from Play lands on the film on stage in the hero bar, then on Continue Watching: the seeded
-  // item, with the time left the server's resume point gives.
+  // item, its rule as long as the server's resume point says.
   const onBar = await toFilmBar(page);
   expect(onBar.name).toBe(hero);
   const resumed = await press(page, "ArrowDown", cardName(spokenTitle(shown)));
@@ -119,14 +120,16 @@ test("the arrow keys walk the hero, the rows and the title pages, and focus is n
   await press(page, "Escape", cardName(spokenTitle(picked)));
   expect(await focusRoute(page)).toBe("/library");
 
-  // Back from the rows returns to tonight's screening, then Details opens the film.
+  // Back from the rows returns to tonight's screening, then Details opens the film, and Back from
+  // its page lands on the Details it was opened from.
   expect(heroTitle(await press(page, "Escape", heroPlay))).toBe(hero);
   await press(page, "ArrowRight", `Details for ${hero}`);
   await page.keyboard.press("Enter");
   await expect(main(page, hero)).toBeVisible();
   await expectFocus(page, new RegExp(`^(?:Play|Resume) ${escapeRegExp(hero)}$`, "u"));
-  await page.keyboard.press("Escape");
-  expect(heroTitle(await openLibrary(page))).toBe(hero);
+  const details = await press(page, "Escape", `Details for ${hero}`);
+  expect(details.route).toBe("/library");
+  expect(details.section).toBe(stageSection);
 });
 
 test("the gamepad walks the same way: d-pad, stick, A, B, and a held d-pad repeats", async ({
@@ -202,10 +205,10 @@ test("Up from the first row returns to the film on stage in the hero bar, then t
   const hero = heroTitle(await openLibrary(page));
   await toFilmBar(page);
   await press(page, "ArrowDown", cardName(spokenTitle(shown)));
-  // Once the row has lit (180 ms) the hero actions fade out, yet stay focusable.
+  // Long enough for the row to light and the stage to lift over it, its actions faded out.
   await page.waitForTimeout(400);
   const bar = await press(page, "ArrowUp", hero);
-  expect(bar.section).toBe("Tonight's screening");
+  expect(bar.section).toBe(stageSection);
   expect(heroTitle(await press(page, "ArrowUp", heroPlay))).toBe(hero);
 });
 
@@ -218,11 +221,9 @@ test("Left and Right along the hero bar put each featured film on stage, and Pla
 
   const second = await press(page, "ArrowRight", filmSegment);
   expect(second.name).not.toBe(hero);
-  await expect(
-    page.getByRole("button", {
-      name: new RegExp(`^(?:Play|Resume) ${escapeRegExp(second.name)}$`, "u"),
-    })
-  ).toHaveCount(1);
+  await expect(page.getByRole("button", { name: `Play ${second.name}`, exact: true })).toHaveCount(
+    1
+  );
   const third = await press(page, "ArrowRight", filmSegment);
   expect(third.name).not.toBe(second.name);
   const back = await press(page, "ArrowLeft", filmSegment);
@@ -278,7 +279,7 @@ test("holding Down keeps the focused card on screen at every step", async ({ lau
   // The rows wait below the screen while the stage holds, so the first row glides in under its
   // focused card: that card may start below the edge, until it first arrives. From then on, focus
   // never leaves the screen. Focus lost to nothing counts as off screen too.
-  const stage = "Tonight's screening";
+  const stage = stageSection;
   const firstRow = seen.find((f) => f !== null && f.section !== stage)?.section;
   const off: (FocusedControl | null)[] = [];
   let arrived = false;

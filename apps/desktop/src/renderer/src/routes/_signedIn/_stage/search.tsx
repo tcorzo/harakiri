@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { Search } from "../../../screens/search";
 
-export const Route = createFileRoute("/_signedIn/next/search")({
+export const Route = createFileRoute("/_signedIn/_stage/search")({
   staticData: { destination: "search" },
   validateSearch: z.object({
     q: z.string().catch(""),
