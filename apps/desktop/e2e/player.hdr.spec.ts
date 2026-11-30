@@ -114,3 +114,29 @@ for (const { name, criteria, colormatrix, signal, rpuApplied } of cases) {
     expect(/reshap/iu.test(passes)).toBe(rpuApplied);
   });
 }
+
+// The corpus file is a single frame: the enhancement layer is composed in the pass list and the
+// watcher says so, whatever the display takes.
+test("Dolby Vision profile 7 composes its enhancement layer", async ({
+  launch,
+  jellyfin,
+  userDataDir,
+  preserveUserData,
+}) => {
+  const item = await jellyfin.pickItem(ITEMS.dvP7Fel);
+  await preserveUserData(item.id);
+  const { page } = await launch();
+  await recordPlayerEvents(page);
+
+  await play(page, { itemId: item.id, mediaSourceId: item.mediaSourceId, startPositionTicks: 0 });
+
+  await probeUntil(page, (p) => p.videoGamma !== undefined, 60_000);
+
+  const passes = JSON.stringify(await mpvCommand(userDataDir, "get_property", "vo-passes"));
+
+  expect(/enhancement layer/iu.test(passes)).toBe(true);
+
+  const playing = await playerEventUntil(page, (event) => event.phase === "playing");
+
+  expect(playing.downgrades.map((d) => d.reason.kind)).not.toContain("enhancementLayerDropped");
+});
