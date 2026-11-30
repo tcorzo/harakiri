@@ -28,6 +28,9 @@ const TAIL_LINES = 20;
 /** How long a failed start waits for mpv's streams to close after it exits. */
 const LAST_LINES_WAIT_MS = 1000;
 
+/** How each line mpv writes reaches the app's log (`mise run htpc:check` reads it back). */
+export const MPV_LOG_LINE = "mpv: {line}";
+
 export type { JsonValue, MpvEvent };
 
 export { MpvClosedError, MpvCommandError, MpvStartError, MpvTimeoutError, redactSecrets };
@@ -358,7 +361,7 @@ export const spawnMpv = async (options: MpvSpawnOptions): Promise<MpvClient> => 
         tail.shift();
       }
 
-      logger.debug("mpv: {line}", { line });
+      logger.debug(MPV_LOG_LINE, { line });
     });
   }
 

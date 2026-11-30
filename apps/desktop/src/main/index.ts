@@ -14,6 +14,7 @@ import { launcher } from "./launcher";
 import { holdQuitUntilStopped, killOnExit, removeStaleMpvDirs } from "./lifecycle";
 import * as player from "./player/index";
 import { openRunLog } from "./run-log";
+import { HOST_LINE, PROCESS_GONE } from "./run-log-lines";
 import {
   appUrlCheck,
   confineWebContents,
@@ -92,7 +93,7 @@ const logProcessTrouble = (): void => {
     logger.error("The renderer is gone: {reason}, exit code {exitCode}", { ...details });
   });
   app.on("child-process-gone", (_event, details) => {
-    logger.error("Electron's {type} process is gone: {reason}", { ...details });
+    logger.error(PROCESS_GONE, { ...details });
   });
   app.on("web-contents-created", (_event, contents) => {
     contents.on("console-message", ({ level, message, sourceId, lineNumber }) => {
@@ -130,7 +131,7 @@ const warnOnSoftwareCompositing = (window: BrowserWindow): void => {
 /** Logs the host's facts once the keyring probe settles; reading them never rejects. */
 const logHost = async (): Promise<void> => {
   const [facts, capabilities] = await Promise.all([hostFacts(), hostCapabilities()]);
-  logger.info("host {facts}; capabilities {capabilities}", { facts, capabilities });
+  logger.info(HOST_LINE, { facts, capabilities });
 };
 
 const main = async (): Promise<void> => {

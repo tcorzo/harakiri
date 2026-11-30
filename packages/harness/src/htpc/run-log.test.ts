@@ -1,0 +1,336 @@
+import { mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { setImmediate } from "node:timers/promises";
+
+import { getTextFormatter } from "@logtape/logtape";
+import type { LogLevel, LogRecord } from "@logtape/logtape";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { PLAYING_AS, STARTING_MPV } from "../../../../apps/desktop/src/main/run-log-lines";
+import { HTPC_REFUSAL, runHtpcCheck } from "./check";
+import type { CheckIo } from "./check";
+import type { ChecklistItem } from "./checklist";
+import { newestRunLog, parseRunLog } from "./run-log";
+
+/**
+ * A run in Game Mode, two plays long, in the line shapes the AppImage writes. Paths are fakes,
+ * the title is made up, and the header dump of the updater's error is cut.
+ */
+const EXCERPT = String.raw`2026-11-29 20:00:00.100 +00 [INF] harakiri·app: harakiri '0.2.0' on Electron '45.1.0', 'linux x64'; this run logs to '/opt/htpc/.config/harakiri/logs/harakiri-2026-11-29T20-00-00-4242.log'
+2026-11-29 20:00:00.200 +00 [INF] harakiri·updates·electron-updater: 'Checking for update'
+2026-11-29 20:00:00.300 +00 [ERR] harakiri·updates·electron-updater: 'Error: HttpError: 404 \n' +
+  '"method: GET url: https://example.invalid/releases.atom"\n' +
+  '    at createHttpError (/tmp/.mount_harakiAbCdEf/resources/app.asar/node_modules/builder-util-runtime/out/httpExecutor.js:53:12)'
+2026-11-29 20:00:00.400 +00 [INF] harakiri·app: host {
+  gamescopeDisplay: ':0',
+  waylandDisplay: undefined,
+  desktop: [ 'gamescope' ],
+  secretBackend: undefined,
+  encryptionAvailable: false
+}; capabilities { secretStore: 'file', hdrSignalling: 'swapchain-formats' }
+2026-11-29 20:00:01.000 +00 [ERR] harakiri·app: Electron's 'GPU' process is gone: 'crashed'
+2026-11-29 20:00:01.500 +00 [ERR] harakiri·app: Electron's 'GPU' process is gone: 'crashed'
+2026-11-29 20:00:02.000 +00 [ERR] harakiri·app: Electron's 'Utility' process is gone: 'killed'
+2026-11-29 20:01:00.000 +00 [INF] harakiri·player: Starting mpv '/usr/bin/mpv'
+2026-11-29 20:01:00.100 +00 [DBG] harakiri·mpv: mpv: "[cplayer] Command line options: '--config-dir=/opt/htpc/.config/harakiri/mpv' '--idle=yes' '--vo=gpu-next' '--gpu-api=vulkan' '--target-colorspace-hint=auto' '--hwdec=auto-safe' '--fullscreen=yes' '--msg-level=all=v' '--force-media-title=A Film's Name' '--input-ipc-server=/tmp/harakiri-mpv-aaaaaa/ipc.sock'"
+2026-11-29 20:01:00.101 +00 [DBG] harakiri·mpv: mpv: '[cplayer] mpv v0.41.0 Copyright © 2000-2025 mpv/MPlayer/mplayer2 projects'
+2026-11-29 20:01:02.000 +00 [DBG] harakiri·mpv: mpv: 'Using hardware decoding (vulkan).'
+2026-11-29 20:01:02.500 +00 [INF] harakiri·player·fidelity: Playing as 'SDR · E-AC3 5.1 decoded'
+2026-11-29 20:01:02.501 +00 [WRN] harakiri·player·fidelity: Playing below best: 'The display takes SDR only, so HDR10 is tone-mapped to SDR.'
+2026-11-29 20:05:00.000 +00 [INF] harakiri·player: Starting mpv '/tmp/.mount_harakiAbCdEf/resources/mpv/mpv'
+2026-11-29 20:05:00.100 +00 [DBG] harakiri·mpv: mpv: "[cplayer] Command line options: '--config-dir=/opt/htpc/.config/harakiri/mpv' '--idle=yes' '--vo=gpu-next' '--gpu-api=vulkan' '--target-colorspace-hint=yes' '--hwdec=auto-safe' '--fullscreen=yes' '--audio-spdif=ac3,eac3,truehd' '--msg-level=all=v' '--force-media-title=Another Film' '--input-ipc-server=/tmp/harakiri-mpv-bbbbbb/ipc.sock'"
+2026-11-29 20:05:00.101 +00 [DBG] harakiri·mpv: mpv: '[cplayer] mpv v0.42.0 Copyright © 2000-2026 mpv/MPlayer/mplayer2 projects'
+2026-11-29 20:05:01.000 +00 [DBG] harakiri·mpv: mpv: '[vo/gpu-next/x11] Display 0 (gamescope): [0, 0, 1920, 1080] @ 59.962844 FPS'
+2026-11-29 20:05:01.001 +00 [DBG] harakiri·mpv: mpv: '[vo/gpu-next] Video display: (0, 0) 3840x2160 -> (0, 0) 1920x1080'
+2026-11-29 20:05:02.000 +00 [DBG] harakiri·mpv: mpv: 'Using hardware decoding (nvdec).'
+2026-11-29 20:05:02.500 +00 [INF] harakiri·player·fidelity: Playing as 'Dolby Vision mapped to HDR10 · TrueHD Atmos 7.1 bitstream'
+2026-11-29 20:05:02.501 +00 [WRN] harakiri·player·fidelity: Playing below best: 'Scaled down to 1920×1080 by the output.'
+2026-11-29 20:05:07.500 +00 [INF] harakiri·player·fidelity: Playing as 'Dolby Vision with its enhancement layer mapped to HDR10 · TrueHD Atmos 7.1 bitstream'
+2026-11-29 20:05:07.501 +00 [WRN] harakiri·player·fidelity: Playing below best: 'Scaled down to 1920×1080 by the output.'
+`;
+
+/** A record as the app's file sink formats it, so the parser is held to logtape's own output. */
+const formatted = (
+  category: readonly string[],
+  level: LogLevel,
+  template: string,
+  properties: Readonly<Record<string, string>>
+): string => {
+  const [before = "", name = "", after = ""] = template.split(/\{(?<name>\w+)\}/u);
+
+  const record: LogRecord = {
+    category,
+    level,
+    message: [before, properties[name], after],
+    rawMessage: template,
+    timestamp: Date.UTC(2026, 10, 29, 20),
+    properties,
+  };
+
+  return getTextFormatter({ timestamp: "date-time-tz" })(record);
+};
+
+const dirs: string[] = [];
+
+const logsDir = (names: readonly string[]): string => {
+  const dir = mkdtempSync(path.join(tmpdir(), "htpc-logs-"));
+  dirs.push(dir);
+
+  for (const name of names) {
+    writeFileSync(path.join(dir, name), EXCERPT);
+  }
+
+  return dir;
+};
+
+const removeDirs = (): void => {
+  for (const dir of dirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+describe(parseRunLog, () => {
+  it("reads the bundled mpv and its version", () => {
+    const facts = parseRunLog(EXCERPT);
+
+    expect(facts.mpvBinary).toBe("/tmp/.mount_harakiAbCdEf/resources/mpv/mpv");
+    expect(facts.mpvVersion).toBe("mpv v0.42.0");
+  });
+
+  it("reads harakiri's own lines as logtape writes them", () => {
+    const text = [
+      formatted(["harakiri", "player"], "info", STARTING_MPV, {
+        binary: "/opt/It's here/resources/mpv/mpv",
+      }),
+      formatted(["harakiri", "player", "fidelity"], "info", PLAYING_AS, {
+        facts: "HDR10 · AC-3 5.1 bitstream",
+      }),
+    ].join("");
+
+    expect(parseRunLog(text)).toMatchObject({
+      mpvBinary: "/opt/It's here/resources/mpv/mpv",
+      facts: ["HDR10", "AC-3 5.1 bitstream"],
+    });
+  });
+
+  it("counts GPU process crashes", () => {
+    expect(parseRunLog(EXCERPT).gpuProcessGone).toBe(2);
+    expect(parseRunLog("").gpuProcessGone).toBe(0);
+  });
+
+  it("reads the updater's errors, first line only", () => {
+    expect(parseRunLog(EXCERPT).updaterErrors).toStrictEqual(["Error: HttpError: 404 "]);
+  });
+
+  it("reads mpv's colorspace hint and spdif codecs from its command line", () => {
+    const facts = parseRunLog(EXCERPT);
+
+    expect(facts.colorspaceHint).toBe("yes");
+    expect(facts.audioSpdif).toBe("ac3,eac3,truehd");
+  });
+
+  it("a play without passthrough has no spdif codecs", () => {
+    const firstPlay = EXCERPT.slice(0, EXCERPT.indexOf("2026-11-29 20:05:00.000"));
+
+    expect(parseRunLog(firstPlay)).toMatchObject({
+      colorspaceHint: "auto",
+      audioSpdif: undefined,
+      mpvBinary: "/usr/bin/mpv",
+      mpvVersion: "mpv v0.41.0",
+    });
+  });
+
+  it("reads the hardware decoder", () => {
+    expect(parseRunLog(EXCERPT).hwdec).toBe("nvdec");
+  });
+
+  it("reads the display size", () => {
+    expect(parseRunLog(EXCERPT).display).toStrictEqual({
+      name: "gamescope",
+      x: 0,
+      y: 0,
+      width: 1920,
+      height: 1080,
+      fps: 59.962844,
+    });
+  });
+
+  it("reads the reported facts and downgrades", () => {
+    const facts = parseRunLog(EXCERPT);
+
+    expect(facts.facts).toStrictEqual([
+      "Dolby Vision with its enhancement layer mapped to HDR10",
+      "TrueHD Atmos 7.1 bitstream",
+    ]);
+    expect(facts.downgrades).toStrictEqual(["Scaled down to 1920×1080 by the output."]);
+  });
+
+  it("reads the host line", () => {
+    expect(parseRunLog(EXCERPT).hostLine).toBe(
+      "host {\n  gamescopeDisplay: ':0',\n  waylandDisplay: undefined,\n  desktop: [ 'gamescope' ],\n  secretBackend: undefined,\n  encryptionAvailable: false\n}; capabilities { secretStore: 'file', hdrSignalling: 'swapchain-formats' }"
+    );
+  });
+
+  it("an empty log has no facts", () => {
+    expect(parseRunLog("")).toStrictEqual({
+      mpvBinary: undefined,
+      mpvVersion: undefined,
+      gpuProcessGone: 0,
+      updaterErrors: [],
+      colorspaceHint: undefined,
+      audioSpdif: undefined,
+      hwdec: undefined,
+      display: undefined,
+      facts: [],
+      downgrades: [],
+      hostLine: undefined,
+    });
+  });
+});
+
+describe(newestRunLog, () => {
+  afterEach(removeDirs);
+
+  it("the newest log is the one read, and a log older than the check's start window fails", () => {
+    const dir = logsDir([
+      "harakiri-2026-11-29T19-59-59-100.log",
+      "harakiri-2026-11-29T20-00-00-200.log",
+      "harakiri-2026-11-29T20-10-30-300.log",
+      "notes.txt",
+    ]);
+
+    expect(newestRunLog(dir, new Date("2026-11-29T20:00:00.400Z"))).toStrictEqual({
+      path: path.join(dir, "harakiri-2026-11-29T20-10-30-300.log"),
+      startedAt: new Date("2026-11-29T20:10:30Z"),
+    });
+    expect(newestRunLog(dir, new Date("2026-11-29T20:10:31Z"))).toBeNull();
+    expect(newestRunLog(path.join(dir, "missing"), new Date(0))).toBeNull();
+  });
+
+  it("a log started in the check's own second counts", () => {
+    const dir = logsDir(["harakiri-2026-11-29T20-00-00-200.log"]);
+    // The file's mtime is not what decides: the name's start time is.
+    utimesSync(path.join(dir, "harakiri-2026-11-29T20-00-00-200.log"), 0, 0);
+
+    expect(newestRunLog(dir, new Date("2026-11-29T20:00:00.900Z"))?.startedAt).toStrictEqual(
+      new Date("2026-11-29T20:00:00Z")
+    );
+  });
+});
+
+const items: readonly ChecklistItem[] = [
+  { id: "manual", phase: "5", text: "Do something by hand" },
+  {
+    id: "gpu",
+    phase: "10",
+    text: "The UI is GPU-rendered",
+    auto: (facts) =>
+      facts.gpuProcessGone === 0
+        ? null
+        : `Electron's GPU process died ${facts.gpuProcessGone} times`,
+  },
+  { id: "last", phase: "#20", text: "One more by hand" },
+];
+
+/** The logs sit at the home's top, so the report names them `~/<file>`. */
+const io = (overrides: Partial<CheckIo>): CheckIo => {
+  const dir = logsDir(["harakiri-2026-11-29T20-00-00-200.log"]);
+
+  return {
+    env: { HARAKIRI_HTPC: "1" },
+    now: () => new Date("2026-11-29T20:00:00.400Z"),
+    logsDir: dir,
+    home: dir,
+    done: async () => {
+      await setImmediate();
+    },
+    passed: async () => {
+      await setImmediate();
+
+      return true;
+    },
+    ...overrides,
+  };
+};
+
+describe(runHtpcCheck, () => {
+  afterEach(removeDirs);
+
+  it("refuses to run without HARAKIRI_HTPC", async () => {
+    const asked: string[] = [];
+
+    await expect(
+      runHtpcCheck(
+        io({
+          env: {},
+          done: async (item) => {
+            asked.push(item.id);
+            await setImmediate();
+          },
+        }),
+        items
+      )
+    ).rejects.toThrow(HTPC_REFUSAL);
+    await expect(runHtpcCheck(io({ env: { HARAKIRI_HTPC: "0" } }), items)).rejects.toThrow(
+      "htpc:check runs only on the HTPC: set HARAKIRI_HTPC=1 in .env"
+    );
+    expect(asked).toStrictEqual([]);
+  });
+
+  it("a failed manual item fails the run but not the rest of the checklist", async () => {
+    const asked: [string, string | null | undefined][] = [];
+
+    const run = await runHtpcCheck(
+      io({
+        passed: async (item, evidence) => {
+          asked.push([item.id, evidence.auto]);
+          await setImmediate();
+
+          return item.id !== "manual";
+        },
+      }),
+      items
+    );
+
+    expect(asked).toStrictEqual([
+      ["manual", undefined],
+      ["gpu", "Electron's GPU process died 2 times"],
+      ["last", undefined],
+    ]);
+    expect(run.results.map((r) => [r.item.id, r.passed])).toStrictEqual([
+      ["manual", false],
+      ["gpu", true],
+      ["last", true],
+    ]);
+    expect(run.exitCode).toBe(1);
+    expect(run.reportName).toBe("2026-11-29T20-00-00.md");
+    expect(run.report).toContain("- Run log: ~/harakiri-2026-11-29T20-00-00-200.log");
+  });
+
+  it("the owner's answer decides, and the log's reason is kept as evidence", async () => {
+    const run = await runHtpcCheck(io({}), items);
+
+    expect(run.exitCode).toBe(0);
+    expect(run.report).toContain("- Log: Electron's GPU process died 2 times");
+  });
+
+  it("an item read from the log with no run log since the start names the start", async () => {
+    const run = await runHtpcCheck(
+      io({
+        now: () => new Date("2026-11-29T21:00:00Z"),
+        passed: async () => {
+          await setImmediate();
+
+          return false;
+        },
+      }),
+      items.slice(1, 2)
+    );
+
+    expect(run.results[0]?.evidence.auto).toBe(
+      "no run log started since the check began at 2026-11-29T21:00:00.000Z"
+    );
+    expect(run.exitCode).toBe(1);
+  });
+});

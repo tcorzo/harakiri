@@ -11,6 +11,8 @@ import { getLogger } from "@logtape/logtape";
 import { match } from "ts-pattern";
 import { z } from "zod";
 
+import { FACT_SEPARATOR, PLAYING_AS, PLAYING_BELOW_BEST } from "../run-log-lines";
+
 const logger = getLogger(["harakiri", "player", "fidelity"]);
 
 /** The part of the mpv client the watcher needs, so tests can stand in for mpv. */
@@ -227,9 +229,10 @@ export const watchFidelity = (
     }
 
     shown = next;
+    logger.info(PLAYING_AS, { facts: view.facts.map((fact) => fact.text).join(FACT_SEPARATOR) });
 
     for (const downgrade of view.downgrades) {
-      logger.warn("Playing below best: {message}", { message: downgrade.message, downgrade });
+      logger.warn(PLAYING_BELOW_BEST, { message: downgrade.message, downgrade });
     }
 
     options.onChange(view);

@@ -31,6 +31,12 @@ description = "Check the tools the validation harness needs: ffmpeg, the headles
 shell = "bash -euo pipefail -c"
 run = "bun run --filter @harakiri/harness doctor"
 
+[tasks."htpc:check"]
+description = "Opt-in, on the HTPC only (HARAKIRI_HTPC=1 in .env): walk through the checks only the HTPC can do, with the AppImage's run log as evidence; writes .cache/htpc/<date>.md"
+# Interactive: the owner answers each item.
+raw = true
+run = "bun packages/harness/src/htpc/cli.ts"
+
 [tasks.dev]
 description = "Run the desktop app with hot reload"
 depends = ["mpv:build"]

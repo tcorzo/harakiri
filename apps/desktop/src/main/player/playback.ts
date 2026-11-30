@@ -43,6 +43,7 @@ import type {
   SignalReport,
 } from "../../shared/bridge";
 import { ServerStatusError } from "../../shared/errors";
+import { STARTING_MPV } from "../run-log-lines";
 import { initialControls, menuRows, parsePlayerAction, step } from "./controls";
 import type { Command, ControlsInput, ControlsState } from "./controls";
 import { deliveryOf, fileStreams } from "./fidelity-input";
@@ -323,7 +324,7 @@ export const startPlayback = async (
 
     await mkdir(deps.configDir, { recursive: true });
     await writeFile(path.join(deps.configDir, "input.conf"), inputConf());
-    logger.info("Starting mpv {binary}", { binary: deps.mpvBinary });
+    logger.info(STARTING_MPV, { binary: deps.mpvBinary });
     mpv = await spawnMpv({
       binary: deps.mpvBinary,
       env: deps.mpvEnv,
