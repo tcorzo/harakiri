@@ -9,7 +9,9 @@ import { Session } from "../../../shared/bridge";
 import type { HarakiriBridge } from "../../../shared/bridge";
 import { sessionQuery, signedIn } from "../data/session";
 import type { SignedIn } from "../data/session";
+import { useLit } from "../library/lit";
 import { createAppRouter } from "../router";
+import { titlePath } from "../stage/destinations";
 import { useReturns } from "../stage/returns";
 import { installBridge, unstubbedBridge } from "./bridge";
 
@@ -38,11 +40,14 @@ export const stageBridge: HarakiriBridge = {
 const urlOf = (input: RequestInfo | URL): string =>
   input instanceof Request ? input.url : String(input);
 
+/** The location of the title page for `id`. */
+export const titleAt = (id: string): string => titlePath.replace("$id", id);
+
 /**
  * Renders the app's real route tree at `at`, in a memory history, signed in to `stageSession`.
  * - `seed` fills the QueryClient before the first render, and seeded data never goes stale.
  * - `bridge` is merged over `stageBridge`, one namespace at a time.
- * - Returns start from the app's first state.
+ * - Returns, and the lit store the carousel keeps its film in, start from the app's first state.
  * - `fetch` is stubbed for the test: a request nothing seeded rejects, and its URL lands in
  *   `requests`.
  *
@@ -65,6 +70,7 @@ export const renderStage = async ({
   installBridge({ ...stageBridge, ...bridge });
 
   useReturns.setState(useReturns.getInitialState(), true);
+  useLit.setState(useLit.getInitialState(), true);
 
   const requests: string[] = [];
 

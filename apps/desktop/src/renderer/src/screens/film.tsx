@@ -1,99 +1,76 @@
 import { classifyFidelity } from "@harakiri/jellyfin";
 import type { ItemId } from "@harakiri/jellyfin";
-import type { MediaSourceInfo, MediaStream } from "@harakiri/jellyfin/generated";
-import { getCurrentFocusKey } from "@noriginmedia/norigin-spatial-navigation";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import type { ReactNode } from "react";
+import { useState } from "react";
 
 import { programmeNotes } from "../data/entry";
 import { titleQuery } from "../data/queries";
 import { useSignedIn } from "../data/session";
-import { useNavigationGuard } from "../input/handlers";
 import { StagePlayAction, StageQuietAction } from "../shelf/actions";
 import { NotesLine } from "../shelf/notes";
 import { useCurrentDestination } from "../stage/current";
-import { destinationKey, playKey } from "../stage/destinations";
+import { playKey } from "../stage/destinations";
+import type { Destination } from "../stage/destinations";
+import { useMoveGuard } from "../stage/moves";
+import type { MoveRule } from "../stage/moves";
+import { useTitleArrival } from "../stage/returns";
 import { TitleMark } from "../stage/title-mark";
-import { Backdrop, backdropUrl, InkField } from "../stage/wash";
 import { TrackPicker } from "../title/track-picker";
-import type { TrackOption } from "../title/track-picker";
 import { focusFirst } from "../ui/focus";
+import { playStandsAlone, TitleFrame } from "./title";
+import { audioOptions, optionAt, startingSubtitle, subtitleOptions } from "./tracks";
+import type { TrackOption } from "./tracks";
 
-/** Jellyfin's index for "no subtitles". */
-const subtitlesOff = -1;
+export const startKey = "a-film-start";
+export const audioKey = "a-film-audio";
+export const subtitlesKey = "a-film-subtitles";
 
-const startKey = "a-film-start";
-const soundKey = "a-film-sound";
-const subtitlesKey = "a-film-subtitles";
+/** Where a press lands on a film page: the destination it opened over, and the quiet line's keys. */
+export interface FilmPlace {
+  readonly from: Destination;
+  /** The quiet line under Play, left to right. */
+  readonly quiet: readonly string[];
+}
 
-const languages = new Intl.DisplayNames(["en"], { type: "language" });
-
-const languageOf = (stream: MediaStream): string => {
-  const code = stream.Language;
-
-  if (code === undefined || code === null || code === "" || code === "und") {
-    return "Unknown language";
+/**
+ * Play stands alone, and Down from it reaches the quiet line. The quiet line runs sideways within
+ * itself, Up returns to Play, and it never runs on into the top line or off its ends.
+ */
+export const filmMove: MoveRule<FilmPlace> = (direction, key, { from, quiet }) => {
+  if (key === playKey) {
+    return direction === "down" ? quiet : playStandsAlone(direction, key, from);
   }
 
-  try {
-    return languages.of(code) ?? code;
-  } catch {
-    return code;
+  const at = key === null ? -1 : quiet.indexOf(key);
+
+  if (at === -1) {
+    return null;
   }
+
+  if (direction === "up") {
+    return [playKey];
+  }
+
+  const next = direction === "down" ? undefined : quiet[at + (direction === "left" ? -1 : 1)];
+
+  return next === undefined ? "stay" : [next];
 };
 
-/** Sound tracks named the way the programme notes name them: language, then format and channels. */
-const audioOptions = (source: MediaSourceInfo | undefined): TrackOption[] =>
-  (source?.MediaStreams ?? [])
-    .filter(
-      (stream) => stream.Type === "Audio" && stream.Index !== undefined && stream.Index !== null
-    )
-    .map((stream) => {
-      const index = stream.Index ?? 0;
-      const sound = classifyFidelity(source, { audioStreamIndex: index })?.sound ?? null;
+/** The tracks a film page lets you choose. */
+type Track = "audio" | "subtitle";
 
-      const format =
-        sound === null
-          ? null
-          : [sound.format === "Other" ? sound.codec.toUpperCase() : sound.format, sound.channels]
-              .filter((part) => part !== null)
-              .join(" ");
+/** The tracks chosen: the sound, null when no stream is known to play, and the subtitle. */
+interface Chosen {
+  readonly audio: number | null;
+  readonly subtitle: number;
+}
 
-      const extra = stream.IsDefault === true ? "Default" : (stream.Title ?? undefined);
-
-      return {
-        index,
-        label: [languageOf(stream), format].filter((part) => part !== null).join(" · "),
-        detail: extra,
-      };
-    });
-
-/** Subtitles by language and purpose; the file format is not a choice anyone makes. */
-const subtitleOptions = (source: MediaSourceInfo | undefined): TrackOption[] => [
-  { index: subtitlesOff, label: "Off" },
-  ...(source?.MediaStreams ?? []).flatMap((stream) => {
-    if (stream.Type !== "Subtitle" || stream.Index === undefined || stream.Index === null) {
-      return [];
-    }
-
-    const flags = [
-      stream.IsForced === true ? "Forced" : null,
-      stream.IsHearingImpaired === true ? "SDH" : null,
-    ].filter((flag) => flag !== null);
-
-    return [
-      {
-        index: stream.Index,
-        label: [languageOf(stream), ...flags].join(" · "),
-        detail: stream.IsExternal === true ? "Sidecar file" : undefined,
-      },
-    ];
-  }),
-];
-
-type Picking = "none" | "audio" | "subtitle";
+/** Each track's sheet: its name, and the quiet action that opens it, which takes focus back. */
+const trackSheets = {
+  audio: { title: "Sound", opener: audioKey },
+  subtitle: { title: "Subtitles", opener: subtitlesKey },
+} as const satisfies Record<Track, { readonly title: string; readonly opener: string }>;
 
 /** A quiet action's name and its value: the name a step back in the same colour, so it holds on the focus plate too. */
 const Choice = ({ name, value }: { readonly name: string; readonly value: string }) => (
@@ -110,7 +87,7 @@ const Choice = ({ name, value }: { readonly name: string; readonly value: string
 const FilmActions = ({
   title,
   resumeAt,
-  sound,
+  audio,
   subtitles,
   onPlay,
   onPick,
@@ -119,52 +96,21 @@ const FilmActions = ({
   /** Where Resume starts, in ticks; null for a film not begun. */
   readonly resumeAt: number | null;
   /** The sound track chosen, or null when the file has only one. */
-  readonly sound: string | null;
+  readonly audio: string | null;
   readonly subtitles: string;
   readonly onPlay: (start: number) => void;
-  readonly onPick: (picking: Picking) => void;
+  readonly onPick: (track: Track) => void;
 }) => {
-  const above = destinationKey(useCurrentDestination());
+  const from = useCurrentDestination();
   const verb = resumeAt === null ? "Play" : "Resume";
 
-  // The quiet line, left to right.
   const quiet = [
     resumeAt === null ? null : startKey,
-    sound === null ? null : soundKey,
+    audio === null ? null : audioKey,
     subtitlesKey,
   ].filter((key) => key !== null);
 
-  useEffect(() => {
-    focusFirst(playKey);
-  }, []);
-
-  // Play stands alone: sideways stays, up returns to the destination the film opened from, and
-  // down reaches the quiet line. The quiet line never runs on into the top line.
-  useNavigationGuard((direction) => {
-    const key = getCurrentFocusKey();
-
-    if (key === playKey) {
-      if (direction === "up") {
-        return focusFirst(above);
-      }
-
-      return direction === "down" ? focusFirst(...quiet) : true;
-    }
-
-    const at = quiet.indexOf(key);
-
-    if (at === -1) {
-      return false;
-    }
-
-    if (direction === "up") {
-      return focusFirst(playKey);
-    }
-
-    const next = direction === "down" ? undefined : quiet[at + (direction === "left" ? -1 : 1)];
-
-    return next === undefined ? true : focusFirst(next);
-  });
+  useMoveGuard(filmMove, { from, quiet });
 
   return (
     <div className="flex flex-col gap-2 pt-2">
@@ -192,15 +138,15 @@ const FilmActions = ({
             From the start
           </StageQuietAction>
         )}
-        {sound === null ? null : (
+        {audio === null ? null : (
           <StageQuietAction
-            focusKey={soundKey}
-            label={`Sound: ${sound}`}
+            focusKey={audioKey}
+            label={`Sound: ${audio}`}
             onPress={() => {
               onPick("audio");
             }}
           >
-            <Choice name="Sound" value={sound} />
+            <Choice name="Sound" value={audio} />
           </StageQuietAction>
         )}
         <StageQuietAction
@@ -219,7 +165,7 @@ const FilmActions = ({
 
 /**
  * A film's page: its logo, one line of notes, the overview, and Play. A box set or a folder has
- * no file, so it says so in place of the actions.
+ * no file, so it says so in place of the actions. It arrives on what it was left on, else Play.
  */
 export const FilmStage = ({ id }: { readonly id: ItemId }) => {
   const ctx = useSignedIn();
@@ -229,14 +175,23 @@ export const FilmStage = ({ id }: { readonly id: ItemId }) => {
     data: { entry, item },
   } = useSuspenseQuery(titleQuery(ctx, id));
 
+  useTitleArrival(id, playKey);
+
   const source = item.MediaSources?.[0];
-  const audioChoices = audioOptions(source);
-  const subtitleChoices = subtitleOptions(source);
 
-  const [audio, setAudio] = useState<number | null>(entry.fidelity?.sound?.streamIndex ?? null);
-  const [subtitle, setSubtitle] = useState(source?.DefaultSubtitleStreamIndex ?? subtitlesOff);
-  const [picking, setPicking] = useState<Picking>("none");
+  const options: Record<Track, readonly TrackOption[]> = {
+    audio: audioOptions(source),
+    subtitle: subtitleOptions(source),
+  };
 
+  const [chosen, setChosen] = useState<Chosen>(() => ({
+    audio: entry.fidelity?.sound?.streamIndex ?? null,
+    subtitle: startingSubtitle(source, options.subtitle),
+  }));
+
+  const [picking, setPicking] = useState<Track | null>(null);
+
+  const { audio, subtitle } = chosen;
   const fidelity = classifyFidelity(source, audio === null ? {} : { audioStreamIndex: audio });
 
   const play = (start: number): void => {
@@ -248,86 +203,55 @@ export const FilmStage = ({ id }: { readonly id: ItemId }) => {
   };
 
   // Closing the sheet unmounts the focused track, so focus goes back to what opened it.
-  const closePicker = (opener: string): void => {
-    setPicking("none");
-    focusFirst(opener, playKey);
-  };
-
-  const audioLabel = audioChoices.find((o) => o.index === audio)?.label ?? "Default";
-  const subtitleLabel = subtitleChoices.find((o) => o.index === subtitle)?.label ?? "Off";
-
-  const picker = (): ReactNode => {
-    if (picking === "audio") {
-      return (
-        <TrackPicker
-          title="Sound"
-          options={audioChoices}
-          chosen={audio ?? -2}
-          onChoose={(index) => {
-            setAudio(index);
-            closePicker(soundKey);
-          }}
-          onClose={() => {
-            closePicker(soundKey);
-          }}
-        />
-      );
-    }
-
-    if (picking === "subtitle") {
-      return (
-        <TrackPicker
-          title="Subtitles"
-          options={subtitleChoices}
-          chosen={subtitle}
-          onChoose={(index) => {
-            setSubtitle(index);
-            closePicker(subtitlesKey);
-          }}
-          onClose={() => {
-            closePicker(subtitlesKey);
-          }}
-        />
-      );
-    }
-
-    return null;
+  const closePicker = (track: Track): void => {
+    setPicking(null);
+    focusFirst(trackSheets[track].opener, playKey);
   };
 
   return (
-    <main aria-label={entry.title} className="absolute inset-0">
-      <Backdrop url={entry.backdrop === null ? null : backdropUrl(ctx.server, entry.backdrop)} />
-      <InkField deep />
-      <div className="px-safe-x pb-safe-y absolute inset-0 flex flex-col justify-end gap-10 pt-[calc(var(--spacing-safe-y)+5.5rem)]">
-        <div className="flex flex-col gap-7 pb-[1rem]">
-          <TitleMark entry={entry} server={ctx.server} size="page" />
-          {entry.kind === "Episode" ? (
-            <p className="text-body text-paper m-0 font-[540]">{entry.title}</p>
-          ) : null}
-          <NotesLine facts={programmeNotes(entry, fidelity)} seen={entry.played} />
-          {entry.overview === null ? null : (
-            <p className="text-body text-paper-dim m-0 line-clamp-3 max-w-[56ch]">
-              {entry.overview}
-            </p>
-          )}
-          {source === undefined ? (
-            // A server entry that is not a film (a box set, a folder) has no file to screen.
-            <p className="text-body text-paper-dim m-0 pt-2">
-              There is no file to play for this entry.
-            </p>
-          ) : (
-            <FilmActions
-              title={entry.title}
-              resumeAt={entry.progress === null ? null : entry.positionTicks}
-              sound={audioChoices.length > 1 ? audioLabel : null}
-              subtitles={subtitleLabel}
-              onPlay={play}
-              onPick={setPicking}
-            />
-          )}
-        </div>
+    <TitleFrame entry={entry} server={ctx.server}>
+      <div className="flex flex-col gap-7 pb-[1rem]">
+        <TitleMark entry={entry} server={ctx.server} size="page" />
+        {entry.kind === "Episode" ? (
+          <p className="text-body text-paper m-0 font-[540]">{entry.title}</p>
+        ) : null}
+        <NotesLine facts={programmeNotes(entry, fidelity)} seen={entry.played} />
+        {entry.overview === null ? null : (
+          <p className="text-body text-paper-dim m-0 line-clamp-3 max-w-[56ch]">{entry.overview}</p>
+        )}
+        {source === undefined ? (
+          // A server entry that is not a film (a box set, a folder) has no file to screen.
+          <p className="text-body text-paper-dim m-0 pt-2">
+            There is no file to play for this entry.
+          </p>
+        ) : (
+          <FilmActions
+            title={entry.title}
+            resumeAt={entry.progress === null ? null : entry.positionTicks}
+            audio={
+              options.audio.length > 1 ? (optionAt(options.audio, audio)?.label ?? "Default") : null
+            }
+            subtitles={optionAt(options.subtitle, subtitle)?.label ?? "Off"}
+            onPlay={play}
+            onPick={setPicking}
+          />
+        )}
       </div>
-      {picker()}
-    </main>
+      {picking === null ? null : (
+        <TrackPicker
+          key={picking}
+          title={trackSheets[picking].title}
+          options={options[picking]}
+          chosen={chosen[picking]}
+          onChoose={(index) => {
+            setChosen((was) => ({ ...was, [picking]: index }));
+            closePicker(picking);
+          }}
+          onClose={() => {
+            closePicker(picking);
+          }}
+        />
+      )}
+    </TitleFrame>
   );
 };

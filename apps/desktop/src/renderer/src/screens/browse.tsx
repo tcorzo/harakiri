@@ -1,11 +1,9 @@
-import type { Direction } from "@harakiri/input";
 import type { ServerUrl } from "@harakiri/jellyfin";
-import { getCurrentFocusKey, useFocusable } from "@noriginmedia/norigin-spatial-navigation";
+import { useFocusable } from "@noriginmedia/norigin-spatial-navigation";
 import { useSuspenseQueries, useSuspenseQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { Range } from "@tanstack/react-virtual";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { match } from "ts-pattern";
 
 import { programmeNotes } from "../data/entry";
 import type { Entry } from "../data/entry";
@@ -17,157 +15,24 @@ import { alphabet, initialOf, showsInProgress } from "../shelf/helpers";
 import { shelfCardKey } from "../shelf/keys";
 import { NotesLine } from "../shelf/notes";
 import { aroundFocus, RowHead } from "../shelf/rows";
-import { destinationKey } from "../stage/destinations";
+import { destinationKey, destinationName } from "../stage/destinations";
 import { useOpenTitle } from "../stage/navigate";
 import { useArrival } from "../stage/returns";
 import { TitleMark } from "../stage/title-mark";
 import { Backdrop, backdropUrl, InkField } from "../stage/wash";
-import { focusFirst } from "../ui/focus";
+import { currentFocusKey, focusFirst } from "../ui/focus";
 import { rootRem } from "../ui/marks";
 import { useReducedMotion } from "../ui/reduced-motion";
+import { browseMove, firstWith, gridOf, letterKey } from "./browse-grid";
+import type { Shelf } from "./browse-grid";
 
 type Kind = "movies" | "shows";
 
-const columns = 7;
-const letterPrefix = "a-letter-";
-const letterKey = (letter: string): string => `${letterPrefix}${letter}`;
-
-interface Shelf {
-  readonly id: string;
-  readonly name: string;
-  readonly entries: readonly Entry[];
-  /** The A–Z shelf is the one the rail jumps through. */
-  readonly index: boolean;
-}
-
-/** One printed line of the grid: up to seven titles, numbered down the whole page. */
-interface Line {
-  readonly index: number;
-  readonly shelf: Shelf;
-  /** The shelf's first line carries the shelf's head with it. */
-  readonly first: boolean;
-  /** Where the line starts on its shelf. */
-  readonly from: number;
-  readonly entries: readonly Entry[];
-}
-
-/** Where a card sits: its shelf's place on the page, its place on the shelf, and its line. */
-interface Place {
-  readonly shelf: number;
-  readonly at: number;
-  readonly line: Line;
-}
-
-/** In progress, then A to Z, each in the server's order. A shelf with no titles is left out. */
-const shelvesOf = (started: Shelf, all: Shelf): readonly Shelf[] =>
-  [started, all].filter(({ entries }) => entries.length > 0);
-
-const linesOf = (shelves: readonly Shelf[]): readonly Line[] => {
-  const lines: Line[] = [];
-
-  for (const shelf of shelves) {
-    for (let at = 0; at < shelf.entries.length; at += columns) {
-      lines.push({
-        index: lines.length,
-        shelf,
-        first: at === 0,
-        from: at,
-        entries: shelf.entries.slice(at, at + columns),
-      });
-    }
-  }
-
-  return lines;
-};
-
-/**
- * What a press on a card does when the grid answers it rather than norigin: a card to bring to
- * the horizon and focus, a key to focus outright, hold where it is, or pass it on.
- */
-type Step =
-  | { readonly to: "card"; readonly key: string }
-  | { readonly to: "focus"; readonly key: string }
-  | { readonly to: "hold" }
-  | { readonly to: "pass" };
-
-const pass: Step = { to: "pass" };
-
-const cardOn = (shelf: Shelf, entry: Entry | undefined): Step =>
-  entry === undefined ? pass : { to: "card", key: shelfCardKey(shelf.id, entry.id) };
-
-/**
- * Up a line on the shelf; from a shelf's first line, the shelf above's last line in the same
- * column (or its last title); from the grid's first line, the destination on the top line.
- */
-const stepUp = (shelves: readonly Shelf[], kind: Kind, from: number, at: number): Step => {
-  const shelf = shelves[from];
-
-  if (shelf === undefined) {
-    return pass;
-  }
-
-  if (at >= columns) {
-    return cardOn(shelf, shelf.entries[at - columns]);
-  }
-
-  const prev = shelves[from - 1];
-
-  if (prev === undefined) {
-    return { to: "focus", key: destinationKey(kind) };
-  }
-
-  const lastLine = prev.entries.length - 1 - ((prev.entries.length - 1) % columns);
-
-  return cardOn(prev, prev.entries[Math.min(lastLine + at, prev.entries.length - 1)]);
-};
-
-/**
- * Down stays in the grid: a short last line takes its last title, a shelf's last line goes to the
- * next shelf in the same column, and the grid's foot holds, so the rail is only entered from the
- * left.
- */
-const stepDown = (shelves: readonly Shelf[], from: number, at: number): Step => {
-  const shelf = shelves[from];
-
-  if (shelf === undefined) {
-    return pass;
-  }
-
-  if (at - (at % columns) + columns < shelf.entries.length) {
-    return cardOn(shelf, shelf.entries[Math.min(at + columns, shelf.entries.length - 1)]);
-  }
-
-  const next = shelves[from + 1];
-
-  return next === undefined
-    ? { to: "hold" }
-    : cardOn(next, next.entries[Math.min(at % columns, next.entries.length - 1)]);
-};
-
-/** Left from a first column enters the rail at the title's letter; Right is norigin's. */
-const stepFrom = (
-  shelves: readonly Shelf[],
-  kind: Kind,
-  place: Place,
-  direction: Direction
-): Step => {
-  const entry = shelves[place.shelf]?.entries[place.at];
-
-  if (entry === undefined) {
-    return pass;
-  }
-
-  return match(direction)
-    .with("left", () =>
-      place.at % columns === 0
-        ? ({ to: "focus", key: letterKey(initialOf(entry.sortName)) } as const)
-        : pass
-    )
-    .with("up", () => stepUp(shelves, kind, place.shelf, place.at))
-    .with("down", () => stepDown(shelves, place.shelf, place.at))
-    .with("right", () => pass)
-    .exhaustive();
-};
+/** Each screen's two shelves, by the ids their cards' keys carry. */
+export const shelfIds = {
+  movies: { started: "films-started", all: "films-all" },
+  shows: { started: "shows-started", all: "shows-all" },
+} as const satisfies Record<Kind, { readonly started: string; readonly all: string }>;
 
 const LetterView = ({
   letter,
@@ -270,54 +135,48 @@ const lineGapRem = 2.5;
 const Grid = ({
   kind,
   server,
-  shelves,
+  started,
+  all,
 }: {
   readonly kind: Kind;
   readonly server: ServerUrl;
-  readonly shelves: readonly Shelf[];
+  readonly started: Shelf;
+  readonly all: Shelf;
 }) => {
   const openTitle = useOpenTitle();
-  const lines = useMemo(() => linesOf(shelves), [shelves]);
 
-  const placeOfKey = useMemo(
-    () =>
-      new Map(
-        lines.flatMap((line) => {
-          const shelf = shelves.indexOf(line.shelf);
-
-          return line.entries.map((entry, column): readonly [string, Place] => [
-            shelfCardKey(line.shelf.id, entry.id),
-            { shelf, at: line.from + column, line },
-          ]);
-        })
-      ),
-    [lines, shelves]
+  const grid = useMemo(
+    () => gridOf({ started, all, top: destinationKey(kind) }),
+    [started, all, kind]
   );
 
-  const [lead] = shelves;
-  const leadEntry = lead?.entries[0];
+  const { lines, places } = grid;
+  const [firstLine] = lines;
+  const leadEntry = firstLine?.entries[0];
 
   const firstKey =
-    lead === undefined || leadEntry === undefined ? undefined : shelfCardKey(lead.id, leadEntry.id);
+    firstLine === undefined || leadEntry === undefined
+      ? undefined
+      : shelfCardKey(firstLine.shelf.id, leadEntry.id);
 
   // Back from a title reopens the grid on the line the owner left; a card that has gone takes the
   // first card, and with no titles at all focus stays on the top line.
   const arrival = useArrival(kind, firstKey ?? destinationKey(kind));
 
   const [focusLine, setFocusLine] = useState(
-    () => (arrival === undefined ? undefined : placeOfKey.get(arrival)?.line.index) ?? 0
+    () => (arrival === undefined ? undefined : places.get(arrival)?.line) ?? 0
   );
 
-  const all = shelves.find((shelf) => shelf.index);
   const [lit, setLit] = useState<Entry | null>(null);
 
   const viewport = useRef<HTMLDivElement>(null);
-  const shown = lit ?? all?.entries[0] ?? null;
+  const shown = lit ?? all.entries[0] ?? null;
   const reduced = useReducedMotion();
   const rem = rootRem();
 
-  const present = useMemo(
-    () => new Set((all?.entries ?? []).map((entry) => initialOf(entry.sortName))),
+  // The letters some title files under: the rail's live letters.
+  const initials = useMemo(
+    () => new Set(all.entries.map((entry) => initialOf(entry.sortName))),
     [all]
   );
 
@@ -350,9 +209,9 @@ const Grid = ({
 
   // The line's top (or its shelf's head, on a shelf's first line) comes to the horizon.
   const bringLine = useCallback(
-    (line: Line) => {
-      setFocusLine(line.index);
-      virtualizer.scrollToIndex(line.index, {
+    (line: number) => {
+      setFocusLine(line);
+      virtualizer.scrollToIndex(line, {
         align: "start",
         behavior: reduced ? "auto" : "smooth",
       });
@@ -369,13 +228,14 @@ const Grid = ({
     }
   });
 
+  /** Focuses `key`; a card whose line is not mounted yet has its line brought, and takes focus there. */
   const focusCard = useCallback(
     (key: string): boolean => {
       if (focusFirst(key)) {
         return true;
       }
 
-      const place = placeOfKey.get(key);
+      const place = places.get(key);
 
       if (place === undefined) {
         return false;
@@ -386,78 +246,50 @@ const Grid = ({
 
       return true;
     },
-    [bringLine, placeOfKey]
+    [bringLine, places]
   );
 
   const onFocusEntry = useCallback(
     (key: string, entry: Entry) => {
       setLit(entry);
-      const place = placeOfKey.get(key);
+      const place = places.get(key);
 
       if (place !== undefined) {
         bringLine(place.line);
       }
     },
-    [bringLine, placeOfKey]
-  );
-
-  const firstWith = useCallback(
-    (letter: string): Entry | undefined =>
-      all?.entries.find((entry) => initialOf(entry.sortName) >= letter) ?? all?.entries.at(-1),
-    [all]
+    [bringLine, places]
   );
 
   const onJump = useCallback(
     (letter: string) => {
-      const entry = firstWith(letter);
+      const entry = firstWith(all, letter);
 
-      if (entry !== undefined && all !== undefined) {
+      if (entry !== undefined) {
         focusCard(shelfCardKey(all.id, entry.id));
       }
     },
-    [all, firstWith, focusCard]
+    [all, focusCard]
   );
 
   // A letter under focus brings its line to the horizon and lights its first title, so the jump is seen first.
   const onFocusLetter = useCallback(
     (letter: string) => {
-      const entry = firstWith(letter);
-
-      const place =
-        entry === undefined || all === undefined
-          ? undefined
-          : placeOfKey.get(shelfCardKey(all.id, entry.id));
+      const entry = firstWith(all, letter);
+      const place = entry === undefined ? undefined : places.get(shelfCardKey(all.id, entry.id));
 
       if (entry !== undefined && place !== undefined) {
         setLit(entry);
         bringLine(place.line);
       }
     },
-    [all, bringLine, firstWith, placeOfKey]
+    [all, bringLine, places]
   );
 
-  // Right from a letter jumps to its first title, as Enter does; a card's presses are `stepFrom`'s.
   useNavigationGuard((direction) => {
-    const key = getCurrentFocusKey();
+    const move = browseMove(direction, currentFocusKey(), grid);
 
-    if (direction === "right" && key.startsWith(letterPrefix)) {
-      onJump(key.slice(letterPrefix.length));
-
-      return true;
-    }
-
-    const place = placeOfKey.get(key);
-
-    if (place === undefined) {
-      return false;
-    }
-
-    return match(stepFrom(shelves, kind, place, direction))
-      .with({ to: "card" }, ({ key: card }) => focusCard(card))
-      .with({ to: "focus" }, ({ key: other }) => focusFirst(other))
-      .with({ to: "hold" }, () => true)
-      .with({ to: "pass" }, () => false)
-      .exhaustive();
+    return move === null ? false : move === "stay" || move.some(focusCard);
   });
 
   const here = shown === null ? null : initialOf(shown.sortName);
@@ -465,7 +297,7 @@ const Grid = ({
   const art = shown?.backdrop ?? null;
 
   return (
-    <div className="absolute inset-0">
+    <main aria-label={destinationName[kind]} className="absolute inset-0">
       <Backdrop url={art === null ? null : backdropUrl(server, art)} />
       <InkField deep />
       {shown === null ? null : (
@@ -478,7 +310,11 @@ const Grid = ({
             facts={[...(original === null ? [] : [{ text: original }]), ...programmeNotes(shown)]}
             seen={shown.played}
           />
-          <p className="text-body text-paper-dim m-0 line-clamp-2 max-w-[60ch]">{shown.overview}</p>
+          {shown.overview === null ? null : (
+            <p className="text-body text-paper-dim m-0 line-clamp-2 max-w-[60ch]">
+              {shown.overview}
+            </p>
+          )}
         </section>
       )}
       <div ref={viewport} className="absolute inset-x-0 top-[25rem] bottom-0 overflow-hidden">
@@ -532,14 +368,14 @@ const Grid = ({
           <Letter
             key={letter}
             letter={letter}
-            present={present.has(letter)}
+            present={initials.has(letter)}
             current={letter === here}
             onJump={onJump}
             onFocus={onFocusLetter}
           />
         ))}
       </nav>
-    </div>
+    </main>
   );
 };
 
@@ -548,21 +384,21 @@ const Films = () => {
   const ctx = useSignedIn();
   const { data: films } = useSuspenseQuery(filmsQuery(ctx));
 
-  const shelves = useMemo(
-    () =>
-      shelvesOf(
-        {
-          id: "films-started",
-          name: "In progress",
-          entries: films.filter((film) => film.progress !== null),
-          index: false,
-        },
-        { id: "films-all", name: "All movies", entries: films, index: true }
-      ),
+  const started = useMemo(
+    () => ({
+      id: shelfIds.movies.started,
+      name: "In progress",
+      entries: films.filter((film) => film.progress !== null),
+    }),
     [films]
   );
 
-  return <Grid kind="movies" server={ctx.server} shelves={shelves} />;
+  const all = useMemo(
+    () => ({ id: shelfIds.movies.all, name: "All movies", entries: films }),
+    [films]
+  );
+
+  return <Grid kind="movies" server={ctx.server} started={started} all={all} />;
 };
 
 /** A show is started when Continue Watching holds one of its episodes. */
@@ -573,21 +409,21 @@ const Shows = () => {
     queries: [showsQuery(ctx), continueWatchingQuery(ctx)],
   });
 
-  const shelves = useMemo(
-    () =>
-      shelvesOf(
-        {
-          id: "shows-started",
-          name: "In progress",
-          entries: showsInProgress(shows.data, continuing.data),
-          index: false,
-        },
-        { id: "shows-all", name: "All shows", entries: shows.data, index: true }
-      ),
+  const started = useMemo(
+    () => ({
+      id: shelfIds.shows.started,
+      name: "In progress",
+      entries: showsInProgress(shows.data, continuing.data),
+    }),
     [shows.data, continuing.data]
   );
 
-  return <Grid kind="shows" server={ctx.server} shelves={shelves} />;
+  const all = useMemo(
+    () => ({ id: shelfIds.shows.all, name: "All shows", entries: shows.data }),
+    [shows.data]
+  );
+
+  return <Grid kind="shows" server={ctx.server} started={started} all={all} />;
 };
 
 /**

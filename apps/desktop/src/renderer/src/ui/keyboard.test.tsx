@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { place, remeasure, startSpatial, stopSpatial } from "../test/spatial";
 import { ListAction } from "./actions";
 import { focusFirst } from "./focus";
-import { EntryField, Keyboard } from "./keyboard";
+import { EntryField, isRightEdgeKey, Keyboard, keyCapKey } from "./keyboard";
 
 const seen = { typed: "", submitted: 0 };
 
@@ -162,5 +162,24 @@ describe("keyboard", () => {
     expect(seen.submitted).toBe(1);
     expect(hub).not.toHaveBeenCalled();
     window.removeEventListener("keydown", hub);
+  });
+});
+
+describe(isRightEdgeKey, () => {
+  it("is the last key of each line of the board, and no other key", () => {
+    const rows = [0, 1, 2, 3, 4];
+
+    const board = rows.flatMap((row) =>
+      Array.from({ length: 10 }, (_, column) => keyCapKey("kb", row, column))
+    );
+
+    expect(board.filter((key) => isRightEdgeKey("kb", key))).toStrictEqual([
+      "kb-0-9",
+      "kb-1-9",
+      "kb-2-9",
+      "kb-3-9",
+      "kb-4-4",
+    ]);
+    expect(["kb", "other-1-9", "field", null].some((key) => isRightEdgeKey("kb", key))).toBe(false);
   });
 });
