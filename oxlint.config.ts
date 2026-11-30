@@ -13,6 +13,8 @@ const vitestRules = {
   "vitest/prefer-to-be-truthy": "off",
   // e2e specs follow Playwright's *.spec.ts; vitest.shared.ts selects tiers by file name.
   "vitest/consistent-test-filename": "off",
+  // expectPaths (apps/desktop/src/renderer/src/test/dpad.ts) asserts every path it walks.
+  "vitest/expect-expect": ["error", { assertFunctionNames: ["expect", "expectPaths"] }],
 } as const;
 
 export default defineConfig({
