@@ -3,6 +3,7 @@ import type { Fidelity, PictureClass, ServerUrl, SoundFormat } from "@harakiri/j
 import type { BaseItemDto, ImageType } from "@harakiri/jellyfin/generated";
 
 import type { SignalState } from "../../../shared/bridge";
+import { runtimeText } from "../../../shared/runtime";
 
 /**
  * One fact in a programme note. Only a fact harakiri changes on its way to the TV or receiver
@@ -235,7 +236,7 @@ export const programmeNotes = (
   }
 
   if (entry.minutes !== null && entry.kind !== "Series") {
-    facts.push({ text: `${entry.minutes} min` });
+    facts.push({ text: runtimeText(entry.minutes) });
   }
 
   if (fidelity !== null) {

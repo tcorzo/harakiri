@@ -105,7 +105,7 @@
   & [data-dock] {
     position: relative;
     isolation: isolate;
-    anchor-scope: --dock-lit, --dock-here;
+    anchor-scope: --dock-at;
   }
 
   & :is([data-dock="destinations"], [data-dock="keys"]) {
@@ -135,15 +135,11 @@
 
   & [data-af="word"][aria-current="page"] {
     background-color: var(--dock-here);
-    anchor-name: --dock-here;
   }
 
-  & [data-dock] [data-af-lit] {
-    anchor-name: --dock-lit;
-  }
-
-  & [data-dock="destinations"] [data-af="word"][aria-current="page"][data-af-lit] {
-    anchor-name: --dock-lit, --dock-here;
+  /* The item the highlight stands on: the lit one, or the last one lit (ui/focus-lit.ts). */
+  & [data-dock] [data-dock-at] {
+    anchor-name: --dock-at;
   }
 
   & [data-dock="keys"] button {
@@ -151,15 +147,20 @@
     background-color: transparent;
   }
 
-  /* The one highlight. It waits where you are, so it enters a group from there. */
+  /*
+   * The one highlight. It slides between the items of its group, and stays where it stands as focus
+   * leaves or enters the group, fading over the same 200ms as a standing item's fill, so a move to
+   * the crane or the cog reads as one hand-off: the highlight fades out where it is as the crane
+   * fills, and fades in on the item focus enters.
+   */
   & [data-dock]::before {
     content: "";
     position: absolute;
     z-index: -1;
-    top: anchor(--dock-lit top, anchor(--dock-here top, 50%));
-    bottom: anchor(--dock-lit bottom, anchor(--dock-here bottom, 50%));
-    left: anchor(--dock-lit left, anchor(--dock-here left, 50%));
-    right: anchor(--dock-lit right, anchor(--dock-here right, 50%));
+    top: anchor(--dock-at top, 50%);
+    bottom: anchor(--dock-at bottom, 50%);
+    left: anchor(--dock-at left, 50%);
+    right: anchor(--dock-at right, 50%);
     border-radius: var(--sh);
     background-color: var(--color-paper);
     opacity: 0;
@@ -168,7 +169,11 @@
       bottom 220ms var(--af-ease),
       left 220ms var(--af-ease),
       right 220ms var(--af-ease),
-      opacity 120ms linear;
+      opacity 200ms linear;
+  }
+
+  & [data-dock][data-dock-entering]::before {
+    transition: opacity 200ms linear;
   }
 
   & [data-dock]:has([data-af-lit])::before {

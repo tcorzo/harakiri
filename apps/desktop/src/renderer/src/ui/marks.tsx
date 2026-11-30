@@ -33,18 +33,32 @@ export const rootRem = (): number => {
 export const remPx = (): number => rootRem() * (window.devicePixelRatio || 1);
 
 /** Each logo as a luminance mask (ink white, paper black), cropped to its ink, with its width over height. */
-const formatLogos: Record<FormatLogo, { readonly url: string; readonly aspect: number }> = {
-  "dolby-vision": { url: dolbyVision, aspect: 6.833 },
+interface LogoArt {
+  readonly url: string;
+  readonly aspect: number;
+  /**
+   * A wordmark's descender: the share of the artwork below its letters' baseline (the "y" of
+   * Dolby). A wordmark is set by its letters, so they match the cap height and sit on the baseline.
+   */
+  readonly descent?: number;
+}
+
+const formatLogos: Record<FormatLogo, LogoArt> = {
+  "dolby-vision": { url: dolbyVision, aspect: 6.833, descent: 0.3 },
   hdr10: { url: hdr10, aspect: 2.876 },
   "hdr10-plus": { url: hdr10Plus, aspect: 3.28 },
-  "dolby-atmos": { url: dolbyAtmos, aspect: 7.206 },
+  "dolby-atmos": { url: dolbyAtmos, aspect: 7.206, descent: 0.3 },
   "dolby-truehd": { url: dolbyTruehd, aspect: 3.993 },
   "dolby-digital-plus": { url: dolbyDigitalPlus, aspect: 2.826 },
   "dolby-digital": { url: dolbyDigital, aspect: 2.852 },
   dts: { url: dts, aspect: 2.547 },
 };
 
-/** A format's logo painted in the current text colour, so it sits in the paper-on-ink palette. */
+/**
+ * A format's logo painted in the current text colour, so it sits in the paper-on-ink palette. A
+ * badge stands on the baseline a touch over the cap height, so it reads as tall as the figures
+ * beside it once its own margin is counted; a wordmark's letters take the cap height and baseline.
+ */
 export const FormatLogoMark = ({
   logo,
   className = "",
@@ -52,13 +66,17 @@ export const FormatLogoMark = ({
   readonly logo: FormatLogo;
   readonly className?: string;
 }) => {
-  const { url, aspect } = formatLogos[logo];
+  const { url, aspect, descent } = formatLogos[logo];
+  const height = descent === undefined ? "1.1cap" : `calc(1cap / ${1 - descent})`;
+  const drop = descent === undefined ? "0.05cap" : `calc(1cap * ${descent / (1 - descent)})`;
 
   return (
     <span
       aria-hidden="true"
-      className={`inline-block h-[0.8em] shrink-0 bg-current ${className}`}
+      className={`inline-block shrink-0 bg-current ${className}`}
       style={{
+        height,
+        translate: `0 ${drop}`,
         aspectRatio: aspect,
         maskImage: `url("${url}")`,
         maskMode: "luminance",
@@ -76,7 +94,7 @@ export const NoteFactBody = ({ fact }: { readonly fact: NoteFact }) => {
 
   return (
     <>
-      <span aria-hidden="true" className="flex items-center gap-[0.5em]">
+      <span aria-hidden="true" className="flex items-baseline gap-[0.5em]">
         {parts.map((part) =>
           "logo" in part ? (
             <FormatLogoMark key={part.logo} logo={part.logo} />

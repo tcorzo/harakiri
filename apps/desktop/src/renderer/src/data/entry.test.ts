@@ -43,7 +43,7 @@ describe("entry", () => {
       programmeNotes(item({ Codec: "truehd", Profile: "TrueHD + Atmos", Channels: 8 }, "HDR10"))
     ).toStrictEqual([
       { text: "1988" },
-      { text: "125 min" },
+      { text: "2 h 5 min" },
       { text: "4K HDR10", parts: [{ text: "4K" }, { logo: "hdr10" }] },
       {
         text: "TrueHD Atmos 7.1",
@@ -52,7 +52,7 @@ describe("entry", () => {
     ]);
     expect(programmeNotes(item({ Codec: "flac", Channels: 2 }, "DOVIWithHDR10"))).toStrictEqual([
       { text: "1988" },
-      { text: "125 min" },
+      { text: "2 h 5 min" },
       {
         text: "4K Dolby Vision",
         state: "mapped",
