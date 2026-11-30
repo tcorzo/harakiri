@@ -26,5 +26,6 @@ export {
   type FidelityView,
   fidelityView,
   observe,
+  playedPicture,
   startFidelity,
 } from "./engine";

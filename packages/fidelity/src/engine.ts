@@ -77,6 +77,9 @@ const played = (state: FidelityState) =>
     ? { picture: state.picture, sound: state.sound }
     : { picture: state.delivery.picture, sound: state.delivery.sound };
 
+/** The picture that actually plays: the file's own, or the one the server's transcode sends. */
+export const playedPicture = (state: FidelityState): PictureSource | null => played(state).picture;
+
 const transcoded = <T extends { readonly label: string }>(
   leg: Downgrade["leg"],
   source: T | null,
@@ -162,7 +165,7 @@ const learn = (state: FidelityState, observation: Observation): FidelityState =>
     }))
     // Only a picture expected to carry the layer can lose it.
     .with({ kind: "enhancementLayer" }, ({ layer }): FidelityState =>
-      played(state).picture?.enhancementLayer === true
+      playedPicture(state)?.enhancementLayer === true
         ? { ...state, pictureWorld: { ...state.pictureWorld, enhancementLayer: layer } }
         : state
     )

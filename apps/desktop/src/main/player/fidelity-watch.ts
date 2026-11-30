@@ -1,4 +1,4 @@
-import { fidelityView, observe } from "@harakiri/fidelity";
+import { fidelityView, observe, playedPicture } from "@harakiri/fidelity";
 import type {
   Action,
   FidelityState,
@@ -158,15 +158,15 @@ export const watchFidelity = (
   // to the last moment something was playing.
   let lastHealthy: number | undefined;
 
-  // A server transcode plays its own picture, which never carries the layer.
-  const playedPicture =
-    initial.delivery.kind === "direct" ? initial.picture : initial.delivery.picture;
-
-  const expectsLayer = playedPicture?.enhancementLayer === true;
+  const expectsLayer = playedPicture(initial)?.enhancementLayer === true;
 
   let layerWarnings = 0;
   let layerFrames = 0;
+  // Set once the layer is known applied or dropped. A window without the pass only says there is
+  // nothing to compose yet: a film's first frames (logos, a black intro) can have nothing for
+  // the layer to add, so the passes are still read after it.
   let layerJudged = false;
+  let layerNone = false;
 
   const apply = async (action: Action, reselect: boolean): Promise<void> => {
     await match(action)
@@ -291,6 +291,7 @@ export const watchFidelity = (
       layerWarnings = 0;
       layerFrames = 0;
       layerJudged = false;
+      layerNone = false;
       await learn({ kind: "rendererFailed" }, true);
 
       return;
@@ -354,7 +355,7 @@ export const watchFidelity = (
 
     layerFrames += 1;
 
-    if (layerFrames < LAYER_WINDOW) {
+    if (layerNone || layerFrames < LAYER_WINDOW) {
       return;
     }
 
@@ -364,8 +365,9 @@ export const watchFidelity = (
       return;
     }
 
-    layerJudged = true;
     const listed = tracks.some((track) => track.type === "video" && track.dependent === true);
+    layerJudged = !listed;
+    layerNone = listed;
     await learn({ kind: "enhancementLayer", layer: listed ? "none" : "dropped" }, false);
   };
 

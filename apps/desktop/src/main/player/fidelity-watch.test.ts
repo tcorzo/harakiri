@@ -1,7 +1,7 @@
 import { setImmediate } from "node:timers/promises";
 
 import { startFidelity } from "@harakiri/fidelity";
-import type { AudioOutput, PictureSource } from "@harakiri/fidelity";
+import type { AudioOutput, Delivery, PictureSource } from "@harakiri/fidelity";
 import { afterEach, describe, expect, it } from "vitest";
 import type { z } from "zod";
 
@@ -64,11 +64,11 @@ const hdr10: PictureSource = { range: "HDR10", label: "HDR10", enhancementLayer:
 /** A Dolby Vision profile 7 file with a full enhancement layer. */
 const fel: PictureSource = { range: "Dolby Vision", label: "Dolby Vision", enhancementLayer: true };
 
-const start = (picture: PictureSource) =>
+const start = (picture: PictureSource, delivery: Delivery) =>
   startFidelity({
     picture,
     sound: { carriage: "eac3", label: "E-AC3" },
-    delivery: { kind: "direct" },
+    delivery,
     output: receiver,
     hdrSignalling: "colour-management",
   });
@@ -77,20 +77,24 @@ const watches: FidelityWatch[] = [];
 
 const watcherOn = (
   mpv: FidelityMpv,
-  options: { paused?: boolean; picture?: PictureSource } = {}
+  options: { paused?: boolean; picture?: PictureSource; delivery?: Delivery } = {}
 ) => {
   const changes: string[][] = [];
 
-  const watcher = watchFidelity(mpv, start(options.picture ?? hdr10), {
-    aid: () => 1,
-    paused: () => options.paused ?? false,
-    video: true,
-    startSeconds: 0,
-    intervalMs: 60_000,
-    onChange: (view) => {
-      changes.push(view.facts.map((fact) => fact.text));
-    },
-  });
+  const watcher = watchFidelity(
+    mpv,
+    start(options.picture ?? hdr10, options.delivery ?? { kind: "direct" }),
+    {
+      aid: () => 1,
+      paused: () => options.paused ?? false,
+      video: true,
+      startSeconds: 0,
+      intervalMs: 60_000,
+      onChange: (view) => {
+        changes.push(view.facts.map((fact) => fact.text));
+      },
+    }
+  );
 
   watches.push(watcher);
 
@@ -369,6 +373,55 @@ describe("fidelity watcher", () => {
       expect(watcher.view().downgrades).toStrictEqual([]);
     });
 
+    it("a pass after a window without one still marks the layer applied", async () => {
+      const props = playing(baseOnly);
+      const { mpv } = fakeMpv(props, () => {});
+      const { watcher } = watcherOn(mpv, { picture: fel });
+
+      await samples(watcher, 10);
+      expect(pictureFact(watcher)).toBe("Dolby Vision mapped to HDR10");
+
+      props.set("vo-passes", composed);
+      await samples(watcher, 1);
+      expect(pictureFact(watcher)).toBe("Dolby Vision with its enhancement layer mapped to HDR10");
+      expect(watcher.view().downgrades).toStrictEqual([]);
+    });
+
+    it("a transcode that encodes the picture never reads vo-passes", async () => {
+      const { mpv, reads } = fakeMpv(playing(composed), () => {});
+
+      const { watcher } = watcherOn(mpv, {
+        picture: fel,
+        delivery: {
+          kind: "transcode",
+          reasons: ["VideoCodecNotSupported"],
+          picture: { range: "SDR", label: "SDR", enhancementLayer: false },
+          sound: { carriage: "eac3", label: "E-AC3" },
+        },
+      });
+
+      await samples(watcher, 12);
+      expect(reads).not.toContain("vo-passes");
+    });
+
+    it("a transcode that copies the picture still reads the layer", async () => {
+      const { mpv, reads } = fakeMpv(playing(composed), () => {});
+
+      const { watcher } = watcherOn(mpv, {
+        picture: fel,
+        delivery: {
+          kind: "transcode",
+          reasons: ["AudioCodecNotSupported"],
+          picture: fel,
+          sound: { carriage: "eac3", label: "E-AC3" },
+        },
+      });
+
+      await samples(watcher, 1);
+      expect(reads).toContain("vo-passes");
+      expect(pictureFact(watcher)).toBe("Dolby Vision with its enhancement layer mapped to HDR10");
+    });
+
     it("no pass and no dependent track means the layer was dropped", async () => {
       const { mpv } = fakeMpv(playing(baseOnly, [{ id: 1, type: "video" }]), () => {});
       const { watcher } = watcherOn(mpv, { picture: fel });
@@ -457,6 +510,7 @@ describe(routeMpvLog, () => {
     ).toBe("enhancementLayer");
   });
 
+  // The `vf` prefixes are not taken from mpv: routing reads only the text.
   it.each([
     {
       prefix: "mkv",
