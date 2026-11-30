@@ -7,13 +7,14 @@ import { app, BrowserWindow, session } from "electron";
 
 import { appVersion } from "../shared/identity";
 import { env, isE2E } from "./env";
-import { softwareCompositing } from "./gpu";
+import { logCompositing } from "./gpu";
 import { hostCapabilities, hostFacts } from "./host/index";
 import { registerIpc } from "./ipc";
 import { launcher } from "./launcher";
 import { holdQuitUntilStopped, killOnExit, removeStaleMpvDirs } from "./lifecycle";
 import * as player from "./player/index";
 import { openRunLog } from "./run-log";
+import { PROCESS_GONE, RUN_STARTED } from "./run-log-lines";
 import {
   appUrlCheck,
   confineWebContents,
@@ -92,7 +93,7 @@ const logProcessTrouble = (): void => {
     logger.error("The renderer is gone: {reason}, exit code {exitCode}", { ...details });
   });
   app.on("child-process-gone", (_event, details) => {
-    logger.error("Electron's {type} process is gone: {reason}", { ...details });
+    logger.error(PROCESS_GONE, { ...details });
   });
   app.on("web-contents-created", (_event, contents) => {
     contents.on("console-message", ({ level, message, sourceId, lineNumber }) => {
@@ -116,14 +117,7 @@ const logProcessTrouble = (): void => {
  */
 const warnOnSoftwareCompositing = (window: BrowserWindow): void => {
   window.webContents.once("did-finish-load", () => {
-    const status = softwareCompositing(app.getGPUFeatureStatus());
-
-    if (status !== null) {
-      logger.warn(
-        "Chromium composites in software (gpu_compositing {status}): the UI may stutter",
-        { status }
-      );
-    }
+    logCompositing(app.getGPUFeatureStatus());
   });
 };
 
@@ -144,7 +138,7 @@ const main = async (): Promise<void> => {
       { category: ["logtape", "meta"], lowestLevel: "warning", sinks: ["console", "file"] },
     ],
   });
-  logger.info("harakiri {version} on Electron {electron}, {platform}; this run logs to {path}", {
+  logger.info(RUN_STARTED, {
     version: appVersion,
     electron: process.versions.electron,
     platform: `${process.platform} ${process.arch}`,

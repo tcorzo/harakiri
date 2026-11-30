@@ -2,13 +2,14 @@ import { getLogger } from "@logtape/logtape";
 import pkg from "electron-updater";
 import type { BaseUpdater, CancellationToken } from "electron-updater";
 
+import { UPDATES_CATEGORY } from "./run-log-lines";
 import { feedUnreachable } from "./updates";
 import type { UpdaterLike } from "./updates";
 
 // electron-updater is CJS and the main bundle is ESM, so take the named exports off the default.
 const { BaseUpdater: BaseUpdaterClass, CancellationToken: CancellationTokenClass } = pkg;
 
-const log = getLogger(["harakiri", "updates", "electron-updater"]);
+const log = getLogger([...UPDATES_CATEGORY, "electron-updater"]);
 
 // Passed as a property, never as the template: electron-updater's messages contain braces that
 // logtape would read as placeholders.

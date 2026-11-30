@@ -2,6 +2,8 @@ import { setImmediate } from "node:timers/promises";
 
 import { startFidelity } from "@harakiri/fidelity";
 import type { AudioOutput, Delivery, PictureSource } from "@harakiri/fidelity";
+import { configure, reset as resetLogging } from "@logtape/logtape";
+import type { LogRecord } from "@logtape/logtape";
 import { afterEach, describe, expect, it } from "vitest";
 import type { z } from "zod";
 
@@ -420,6 +422,36 @@ describe("fidelity watcher", () => {
       await samples(watcher, 1);
       expect(reads).toContain("vo-passes");
       expect(pictureFact(watcher)).toBe("Dolby Vision with its enhancement layer mapped to HDR10");
+    });
+
+    it("logs the facts each time the view changes, for the run log", async () => {
+      const records: LogRecord[] = [];
+      await configure({
+        reset: true,
+        sinks: {
+          memory: (record) => {
+            records.push(record);
+          },
+        },
+        loggers: [
+          { category: ["harakiri"], lowestLevel: "debug", sinks: ["memory"] },
+          { category: ["logtape", "meta"], sinks: [] },
+        ],
+      });
+
+      try {
+        const { mpv } = fakeMpv(playing(composed), () => {});
+        const { watcher } = watcherOn(mpv, { picture: fel });
+
+        await samples(watcher, 1);
+        expect(
+          records.flatMap((r) => (r.level === "info" ? [r.message.join("")] : []))
+        ).toStrictEqual([
+          "Playing as Dolby Vision with its enhancement layer mapped to HDR10 · E-AC3 bitstream",
+        ]);
+      } finally {
+        await resetLogging();
+      }
     });
 
     it("no pass and no dependent track means the layer was dropped", async () => {

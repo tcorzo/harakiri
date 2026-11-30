@@ -4,8 +4,7 @@ import path from "node:path";
 import { getTextFormatter } from "@logtape/logtape";
 import type { Sink } from "@logtape/logtape";
 
-/** Each run's log is named for its start time, so a name sorts with its age. */
-const runLogName = /^harakiri-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d+)?\.log$/u;
+import { RUN_LOG_NAME as runLogName } from "./run-log-lines";
 
 /**
  * Opens this run's log file under `dir` and deletes all but the newest `keep` run logs. Writes are

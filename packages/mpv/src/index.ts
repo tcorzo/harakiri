@@ -14,6 +14,7 @@ export {
   MpvCommandError,
   MpvStartError,
   MpvTimeoutError,
+  MPV_LOG_LINE,
   spawnMpv,
   type JsonValue,
   type MpvClient,

@@ -2,8 +2,9 @@ import { getLogger } from "@logtape/logtape";
 import { z } from "zod";
 
 import type { UpdateStatus } from "../shared/bridge";
+import { UPDATES_CATEGORY } from "./run-log-lines";
 
-const log = getLogger(["harakiri", "updates"]);
+const log = getLogger([...UPDATES_CATEGORY]);
 
 export interface UpdaterLike {
   check: () => Promise<void>;
