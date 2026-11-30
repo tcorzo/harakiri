@@ -64,7 +64,7 @@ const mount = (client: QueryClient) =>
   render(
     <QueryClientProvider client={client}>
       <Page>
-        <LauncherCard />
+        <LauncherCard leaveTo={["hero-play", "library-settings"]} />
       </Page>
     </QueryClientProvider>
   );
