@@ -1,4 +1,12 @@
-import { cpSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  lstatSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -24,7 +32,10 @@ const tempDir = (): string => {
 /** A copy of the built bundle, as `resources/mpv/` holds it in the AppImage. */
 const shippedCopy = (): string => {
   const shipped = path.join(tempDir(), "mpv");
-  cpSync(built(), shipped, { recursive: true, verbatimSymlinks: true });
+  // From the resolved path: when .cache/mpv/<hash> is a symlink (a checkout sharing another's
+  // build), cpSync would copy the link itself, and every test would change the real build.
+  cpSync(realpathSync(built()), shipped, { recursive: true, verbatimSymlinks: true });
+  expect(lstatSync(shipped).isDirectory()).toBe(true);
 
   return shipped;
 };
