@@ -56,14 +56,14 @@ chmod +x harakiri-x86_64.AppImage
 
 Steam Game Mode on Bazzite is harakiri's main target. KDE Plasma on Wayland works too. These steps take a fresh install to a film on the couch.
 
-1. In Desktop Mode, download `harakiri-x86_64.AppImage` from the latest release and make it executable, as above.
+1. In Desktop Mode, download `harakiri-x86_64.AppImage` from the latest release and make it executable, as above. Keep it where it will stay, say `~/Applications`, before you add it to Steam. The shortcut runs a script that names the AppImage's path. If you move the AppImage, start it once from its new place, and it points the script there.
 2. Open Steam, then start harakiri and sign in to your server. harakiri has to be signed in to offer the next step.
 3. Choose "Add to Steam". The library offers it once, on a card headed "Play harakiri from Steam", and Settings offers it until harakiri is added. It adds a shortcut and writes harakiri's artwork for it. The art may show only after Steam restarts. The shortcut runs a small launcher script that clears Steam's overlay `LD_PRELOAD`, which would crash the UI's GPU process. If Steam does not list harakiri in time, harakiri says so: open Steam and try again.
 4. Switch to Game Mode and start harakiri from your Steam library.
 5. Sign in once more, with the gamepad. Game Mode has no keyring, so it cannot open the sign-in that Desktop Mode sealed in the desktop's keyring. This time harakiri keeps the sign-in in a file only your user can read, and Settings says "Signed in on this device without a keyring". From then on, both Game Mode and Desktop Mode open on the library.
 6. For HDR at the TV, turn on HDR in Steam's display settings. With it off, expect the player to say "The display takes SDR only" and tone-map HDR films to SDR. That is not verified in Game Mode yet.
 
-harakiri updates itself. It downloads a new release while nothing plays, and Settings offers "Restart to update". At each start it points the launcher script at the current AppImage, so the Steam shortcut keeps working.
+harakiri updates itself. It downloads a new release while nothing plays, and Settings offers "Restart to update". At each start it points the launcher script at the current AppImage, so the Steam shortcut keeps working. That is not verified in Game Mode yet.
 
 Two more steps may help. Neither is verified yet.
 
@@ -99,15 +99,25 @@ mise run package               # the same AppImage a release ships, into apps/de
 | `mise run e2e`          | Builds the app and drives it with Playwright inside a nested, invisible KWin, mostly in the dev/vm guest.                  |
 | `mise run doctor`       | Checks the harness tools: ffmpeg, the headless compositors, podman, dovi_tool, hdr10plus_tool and a read-write `/dev/kvm`. |
 | `mise run test:fate`    | Proves DTS-HD MA, DTS:X and TrueHD Atmos passthrough on FFmpeg's FATE samples.                                             |
-| `mise run htpc:check`   | On the HTPC only (`HARAKIRI_HTPC=1`): walks you through the checks that need the TV and receiver, reading the run log.     |
+| `mise run htpc:check`   | On the HTPC only (`HARAKIRI_HTPC=1`), over SSH: walks you through the checks that need the TV, the receiver and Steam.     |
 | `mise tasks`            | Lists the rest.                                                                                                            |
+
+### Check on the HTPC
+
+`mise run htpc:check` is the owner's checklist for what only the TV, the receiver and Steam can show. It reads the AppImage's run log as evidence. It needs no `mise run setup`: that is the developer setup, and its `doctor` wants the harness tools.
+
+1. On the HTPC, in Desktop Mode, turn on SSH once: `sudo systemctl enable --now sshd`.
+2. Clone the repo there, run `mise trust && mise install`, and put `HARAKIRI_HTPC=1` in `.env`.
+3. From a phone or a laptop, SSH in and run `mise run htpc:check` in the clone. It installs the dependencies (`bun install --frozen-lockfile`) first. Run it over SSH: switching to Game Mode ends the desktop session, and any terminal in it.
+
+The items follow the Steam Game Mode steps above, from a fresh install in Desktop Mode through one switch to Game Mode. The check rewrites its result, `.cache/htpc/<start time>.md`, after each answer, so a dropped session keeps what was answered. A rerun starts over, in a new file.
 
 > [!TIP]
 > Heavy processes run in their own memory-capped systemd scope through [`scripts/bounded.sh`](scripts/bounded.sh), and `mise run watchdog` stops the largest one before the machine runs out of memory. The `mise` tasks already do this.
 
 ## How harakiri proves fidelity
 
-No part of the harness needs an HDR TV or an AV receiver.
+No automated tier of the harness needs an HDR TV or an AV receiver. On top of them, `mise run htpc:check` is the owner's checklist on the HTPC itself.
 
 | Area     | What is checked                                                                                                                                                               |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

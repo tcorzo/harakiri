@@ -148,7 +148,7 @@ These constraints are settled. Changing one is a product decision for the owner.
 
 ## How harakiri proves fidelity
 
-No part of the harness needs an HDR TV or an AV receiver. Real-library fixtures are cut by script into `fixtures/real/`, which git ignores. Only synthetic fixtures are committed.
+No automated tier of the harness needs an HDR TV or an AV receiver; the HTPC check below is the owner's checklist on top of them. Real-library fixtures are cut by script into `fixtures/real/`, which git ignores. Only synthetic fixtures are committed.
 
 | Area     | Tier        | What it proves                                                                                                                                                                                 |
 | -------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -171,7 +171,7 @@ End-to-end tests drive the built Electron app with Playwright under a nested hea
 
 The platform tier (`*.platform.test.ts`, `mise run test:platform`) runs in the same guest, a Fedora 44 with KWin virtual, lavapipe, PipeWire with a fake S/PDIF sink and a uinput pad. It proves what needs a real system but no TV: harakiri's mpv runs on the guest's own libraries, mpv reads the pad, PipeWire lists the fake sink's bitstream codecs, the Dolby Vision 7 layer composes, and the Steam launcher script drops `LD_PRELOAD`.
 
-The last step is opt-in and runs on the HTPC: `mise run htpc:check`, from a clone, with `HARAKIRI_HTPC=1` in `.env`. It walks the owner through what only the TV, the receiver and Steam can show, such as HDR at the TV, the receiver's codec, Add to Steam, and the GPU-rendered UI. It reads the AppImage's run log as evidence and writes a dated result under `.cache/htpc/`. It is not part of `check`, CI or any hook.
+The last step is opt-in and runs on the HTPC: `mise run htpc:check`, from a clone, with `HARAKIRI_HTPC=1` in `.env`. The clone needs `mise trust && mise install` and no `mise run setup`; the task installs the dependencies itself. The owner runs it over SSH from another device, since switching to Game Mode ends the desktop session and any terminal in it; turning on sshd on the HTPC is the owner's step. It walks the owner through what only the TV, the receiver and Steam can show, such as HDR at the TV, the receiver's codec, Add to Steam, the sign-in across modes, the GPU-rendered UI and an update, in the README's order with one switch to Game Mode. It reads the AppImage's run log as evidence and rewrites a dated result under `.cache/htpc/` after each answer, so a dropped session keeps what was answered; a rerun starts over. Its `desktop-sign-in` item fails until a desktop sign-in carries into Game Mode (see "Open questions"). It is not part of `check`, CI or any hook.
 
 Everything committed runs and validates from a fresh clone on any machine: no NAS, no seeded server, no service the suite does not start itself. Test media is generated (`mise run media:gen`, plus FFmpeg's public FATE samples for the formats no encoder makes), and tests that need a real server are opt-in tiers that fail loudly when it is missing. Validating against the owner's real library stays supported as an opt-in path configured in the gitignored `.env`, and its results never become committed assertions.
 
@@ -201,6 +201,6 @@ Everything committed runs and validates from a fresh clone on any machine: no NA
 
 ## Open questions
 
-- How a desktop sign-in carries into Game Mode. It does not yet: Game Mode cannot open the token the desktop's keyring sealed, so the owner signs in twice, once in each mode. After the second sign-in the token is in the file, and both modes open on the library. The acceptance item "signs in once" is not met until this is solved.
+- How a desktop sign-in carries into Game Mode. It does not yet: Game Mode cannot open the token the desktop's keyring sealed, so the owner signs in twice, once in each mode. After the second sign-in the token is in the file, and both modes open on the library. The acceptance item "signs in once" is not met until this is solved. The HTPC check's `desktop-sign-in` item fails until then.
 - How far the mpv-drawn controls can carry the visual world in ASS.
 - Whether mpv's SDL gamepad input stays reliable when focus moves. If it does not, the fallback is the Chromium Gamepad API in the background or a native reader in the main process.
