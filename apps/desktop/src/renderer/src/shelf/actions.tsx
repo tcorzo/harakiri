@@ -8,8 +8,13 @@ import { PlayMark } from "../ui/glyphs";
  * weight and tracking are the stage type's (`ui/stage-type.css`).
  */
 
+interface StageActionProps extends ActionProps {
+  /** Reduced sits under a title that should lead, such as the film on Home's carousel. */
+  readonly size?: "full" | "reduced";
+}
+
 /** Play and Resume: the one red block that carries type. */
-export const StagePlayAction = (props: ActionProps) => {
+export const StagePlayAction = (props: StageActionProps) => {
   const { ref } = useAction(props);
 
   return (
@@ -33,7 +38,7 @@ export const StagePlayAction = (props: ActionProps) => {
 };
 
 /** Every other action is type alone, Dim Paper at rest: no frame, so Play is the only shape in the line. */
-export const StageQuietAction = (props: ActionProps) => {
+export const StageQuietAction = (props: StageActionProps) => {
   const { ref } = useAction(props);
 
   return (

@@ -38,12 +38,12 @@ const episode = (season: number, number: number) =>
   });
 
 describe("entry", () => {
-  it("native facts are stated bare; only mapped and decoded carry a state", () => {
+  it("states every fact bare, whether harakiri passes, maps or decodes it", () => {
     expect(
       programmeNotes(item({ Codec: "truehd", Profile: "TrueHD + Atmos", Channels: 8 }, "HDR10"))
     ).toStrictEqual([
       { text: "1988" },
-      { text: "125 min" },
+      { text: "2 h 5 min" },
       { text: "4K HDR10", parts: [{ text: "4K" }, { logo: "hdr10" }] },
       {
         text: "TrueHD Atmos 7.1",
@@ -52,13 +52,9 @@ describe("entry", () => {
     ]);
     expect(programmeNotes(item({ Codec: "flac", Channels: 2 }, "DOVIWithHDR10"))).toStrictEqual([
       { text: "1988" },
-      { text: "125 min" },
-      {
-        text: "4K Dolby Vision",
-        state: "mapped",
-        parts: [{ text: "4K" }, { logo: "dolby-vision" }],
-      },
-      { text: "FLAC 2.0", state: "decoded", parts: [{ text: "FLAC 2.0" }] },
+      { text: "2 h 5 min" },
+      { text: "4K Dolby Vision", parts: [{ text: "4K" }, { logo: "dolby-vision" }] },
+      { text: "FLAC 2.0", parts: [{ text: "FLAC 2.0" }] },
     ]);
   });
 

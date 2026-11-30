@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test";
 import { fakeSteamRoot } from "../src/main/host/fixtures/steam-root";
 import { encodeShortcuts } from "../src/main/host/steam/fixtures/vdf";
 import { expect, expectFocus, test, until } from "./support/harakiri";
-import { heroPlay, openSettings } from "./support/library";
+import { carouselPlay, openSettings } from "./support/library";
 
 const target = "/opt/harakiri/harakiri-x86_64.AppImage";
 const steamUser = "12345678";
@@ -67,7 +67,7 @@ test("with Steam present, Add writes the launcher, asks Steam, and puts the art 
   );
 
   await expect(card(page)).toBeHidden({ timeout: 10_000 });
-  await expectFocus(page, heroPlay);
+  await expectFocus(page, carouselPlay);
   expect(readdirSync(path.join(config, "grid")).toSorted()).toEqual([
     "3141592653.png",
     "3141592653_hero.png",
@@ -143,11 +143,11 @@ test("Not now hides the card across a restart, and Settings still offers Add to 
   await expectFocus(first.page, "Add to Steam", 10_000);
   await first.page.keyboard.press("Escape");
   await expect(card(first.page)).toBeHidden();
-  await expectFocus(first.page, heroPlay);
+  await expectFocus(first.page, carouselPlay);
   await first.app.close();
 
   const { page } = await launch();
-  await expectFocus(page, heroPlay, 20_000);
+  await expectFocus(page, carouselPlay, 20_000);
   // Steam is still there to add to: only the card was put off.
   // The hints depend on whether the run is inside gamescope; the unit tests pin them.
   expect(await page.evaluate(async () => await window.harakiri.launcher.status())).toMatchObject({
@@ -164,7 +164,7 @@ test("without Steam there is no card and no Settings action", async ({ launch, s
   signIn();
   const { page } = await launch();
 
-  await expectFocus(page, heroPlay, 20_000);
+  await expectFocus(page, carouselPlay, 20_000);
   expect(await page.evaluate(async () => await window.harakiri.launcher.status())).toEqual({
     state: "unavailable",
   });

@@ -291,7 +291,6 @@ describe("library queries", () => {
       "episodes",
       SERIES,
       SEASON,
-      "own",
     ]);
   });
 });

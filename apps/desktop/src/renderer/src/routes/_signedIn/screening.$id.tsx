@@ -4,16 +4,18 @@ import { z } from "zod";
 
 import { rawItemQuery } from "../../data/queries";
 import { ScreeningScreen } from "../../screening/screening-screen";
+import { destinations } from "../../stage/destinations";
 
 const search = z.object({
   start: z.number().int().nonnegative().catch(0),
   audio: z.number().int().optional().catch(undefined),
   subtitle: z.number().int().optional().catch(undefined),
   /**
-   * Where a finished screening goes: back where it was started, or (from the library hero, which
-   * has no title page behind it) to the title page, as the PRD's player acceptance asks.
+   * The destination that started a screening with no title page behind it (Home's carousel). A
+   * finished screening then becomes that title page, opened over it, as the PRD's player acceptance
+   * asks. Without it, a finished screening goes back where it was started.
    */
-  after: z.enum(["back", "title"]).optional().catch(undefined),
+  titleOver: z.enum(destinations).optional().catch(undefined),
 });
 
 const Screening = () => {

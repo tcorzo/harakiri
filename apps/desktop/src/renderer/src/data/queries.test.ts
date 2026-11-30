@@ -8,6 +8,7 @@ import { toEntry } from "./entry";
 import {
   continueWatchingQuery,
   creditsQuery,
+  featuredQuery,
   filmsQuery,
   playedKeys,
   recentQuery,
@@ -67,6 +68,26 @@ Object.defineProperty(window, "harakiri", {
 describe("queries", () => {
   afterEach(() => {
     listeners.clear();
+  });
+
+  it("keeps the carousel's films for the session, long after Home stopped reading them", async () => {
+    vi.useFakeTimers();
+
+    try {
+      const queryClient = new QueryClient();
+      await queryClient.query({
+        ...featuredQuery(ctx),
+        queryFn: async () => await Promise.resolve([{ Id: entry.id, Name: "Film" }]),
+      });
+      // Well past the default gcTime of 5 minutes, with nothing observing the query.
+      await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+
+      expect(queryClient.getQueryData(featuredQuery(ctx).queryKey)).toStrictEqual([
+        { Id: entry.id, Name: "Film" },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("the played item is refetched only once the server has the stop report, and only once", () => {

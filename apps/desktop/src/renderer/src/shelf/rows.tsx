@@ -3,8 +3,9 @@ import { FocusContext, useFocusable } from "@noriginmedia/norigin-spatial-naviga
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import type { Range } from "@tanstack/react-virtual";
 import { noop } from "es-toolkit";
-import { memo, useCallback, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { flushSync } from "react-dom";
 
 import type { Entry } from "../data/entry";
 import type { Person } from "../data/queries";
@@ -287,6 +288,73 @@ const rowTop = (rows: readonly StackRow[], index: number, gapRem: number): numbe
     );
 
 /**
+ * Whether focus is travelling: it reached a new row before the last row's glide ended, as a held
+ * d-pad does (a row every 120 ms against a 700 ms glide). While it travels the stack jumps with
+ * focus, so the focused card never sits off screen; the glide returns once focus rests in a row.
+ */
+interface Travel {
+  readonly travelling: boolean;
+  /**
+   * Called as focus enters a card or person in `rowId`, with the screen's own focus handler. While
+   * focus travels, both render before the event returns, so the stack has jumped by the time focus
+   * has moved: a frame later, the focused card would already sit off screen for that frame.
+   */
+  readonly moved: (rowId: string, focused: () => void) => void;
+}
+
+const useTravel = (slideMs: number): Travel => {
+  const [travelling, setTravelling] = useState(false);
+
+  // The row focus last entered, and when.
+  const last = useRef<{ row: string | null; at: number }>({
+    row: null,
+    at: Number.NEGATIVE_INFINITY,
+  });
+
+  const rest = useRef<number | undefined>(undefined);
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(rest.current);
+    },
+    []
+  );
+
+  const moved = useCallback(
+    (rowId: string, focused: () => void) => {
+      if (rowId === last.current.row) {
+        focused();
+
+        return;
+      }
+
+      const now = performance.now();
+      const travels = now - last.current.at < slideMs;
+
+      last.current = { row: rowId, at: now };
+      window.clearTimeout(rest.current);
+      rest.current = window.setTimeout(() => {
+        setTravelling(false);
+      }, slideMs);
+
+      if (!travels) {
+        focused();
+
+        return;
+      }
+
+      flushSync(() => {
+        setTravelling(true);
+        focused();
+      });
+    },
+    [slideMs]
+  );
+
+  return { travelling, moved };
+};
+
+/**
  * Rows set one under another, which slide so the active row rests at the layout's anchor. Rows above
  * it fade out, and the pictures of rows below it dim, so the active row leads. A row with no cards
  * is left out, so a row that fills or empties later never moves which row is active.
@@ -323,13 +391,33 @@ const RowStackView = ({
 
   const dimBelow = !waiting || idle === "below";
 
+  const { travelling, moved } = useTravel(slideMs);
+
+  const focusEntry = useCallback(
+    (entry: Entry, rowId: string) => {
+      moved(rowId, () => {
+        onFocusEntry(entry, rowId);
+      });
+    },
+    [moved, onFocusEntry]
+  );
+
+  const focusPerson = useCallback(
+    (rowId: string) => {
+      moved(rowId, () => {
+        onFocusPerson(rowId);
+      });
+    },
+    [moved, onFocusPerson]
+  );
+
   return (
     <div
       className="ease-curtain flex flex-col transition-transform"
       style={{
         gap: `${gapRem}rem`,
         transform: `translateY(${shift})`,
-        transitionDuration: `${slideMs}ms`,
+        transitionDuration: travelling ? "0ms" : `${slideMs}ms`,
       }}
     >
       {rows.map((row, i) => (
@@ -345,7 +433,7 @@ const RowStackView = ({
             <PeopleTrack
               rowId={row.id}
               people={row.people}
-              onFocusPerson={onFocusPerson}
+              onFocusPerson={focusPerson}
               onPressPerson={onPressPerson}
             />
           ) : (
@@ -354,7 +442,7 @@ const RowStackView = ({
               entries={row.entries}
               preset={row.preset}
               server={server}
-              onFocusEntry={onFocusEntry}
+              onFocusEntry={focusEntry}
               onPressEntry={onPressEntry}
               startIndex={indexOfCard(row, openAt)}
             />

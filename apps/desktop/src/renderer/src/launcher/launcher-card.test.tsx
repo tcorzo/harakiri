@@ -35,8 +35,8 @@ const launcher = {
 
 const page = { back: 0 };
 
-const HeroPlay = () => {
-  const { ref } = useFocusable<object, HTMLButtonElement>({ focusKey: "hero-play" });
+const StagePlay = () => {
+  const { ref } = useFocusable<object, HTMLButtonElement>({ focusKey: "stage-play" });
 
   return (
     <button ref={ref} type="button">
@@ -50,11 +50,11 @@ const Page = ({ children }: { readonly children: ReactNode }) => {
   useActionHandler("back", () => {
     page.back += 1;
   });
-  useNavigationGuard(() => focusFirst("hero-play"));
+  useNavigationGuard(() => focusFirst("stage-play"));
 
   return (
     <main>
-      <HeroPlay />
+      <StagePlay />
       {children}
     </main>
   );
@@ -64,7 +64,7 @@ const mount = (client: QueryClient) =>
   render(
     <QueryClientProvider client={client}>
       <Page>
-        <LauncherCard leaveTo={["hero-play", "library-settings"]} />
+        <LauncherCard leaveTo={["stage-play", "library-settings"]} />
       </Page>
     </QueryClientProvider>
   );
@@ -166,7 +166,7 @@ describe("launcher card", () => {
     const first = mount(client);
     fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
     expect(screen.queryByText("Play harakiri from Steam")).toBeNull();
-    await focusIs("hero-play");
+    await focusIs("stage-play");
     first.unmount();
     mount(client);
     await statusSettled(client);
@@ -212,7 +212,7 @@ describe("launcher card", () => {
       expect(screen.queryByText("Play harakiri from Steam")).toBeNull();
     });
     expect(launcher.status).toHaveBeenCalledTimes(2);
-    await focusIs("hero-play");
+    await focusIs("stage-play");
   });
 
   it("an add started on the card shows as under way to every other screen", async () => {
@@ -267,7 +267,7 @@ describe("launcher card", () => {
       dispatch("back");
     });
     expect([page.back, screen.queryByText("Play harakiri from Steam")]).toStrictEqual([0, null]);
-    await focusIs("hero-play");
+    await focusIs("stage-play");
 
     // Gone, the card gives Back to the page again.
     act(() => {

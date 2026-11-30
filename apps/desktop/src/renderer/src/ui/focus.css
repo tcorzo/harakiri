@@ -1,4 +1,7 @@
 /*
+ * The `af` prefix on these attributes, like `a-` on focus keys (`shelf/keys.ts`), is the stage's
+ * focus namespace.
+ *
  * The stage's focus language, applied to every focusable kind, which each control names with
  * [data-af]:
  *
@@ -8,7 +11,9 @@
  *   line     a full-width list line, a name in search
  *   letter   a letter on the A–Z rail
  *   segment  a segment of the carousel's bar under Home's actions
- *   key      an on-screen keyboard key (the shared keyboard, inside [data-dock="keys"])
+ *
+ * The on-screen keyboard's keys name no kind: the shared keyboard's buttons inside
+ * [data-dock="keys"] take the same ground as [data-af].
  *
  * Focus is read from [data-af-lit], which `focus-lit.ts` moves with DOM focus and keeps while the
  * window is in the background, where Chromium stops matching :focus.
@@ -50,6 +55,7 @@
       opacity 360ms var(--af-ease),
       background-color 200ms linear,
       box-shadow 240ms var(--af-ease),
+      height 240ms var(--af-ease),
       font-weight 200ms linear;
   }
 
@@ -95,12 +101,39 @@
     color: var(--color-paper);
   }
 
+  /*
+   * A card's title too long for the card (`marquee.tsx`) ends in an ellipsis at rest. Lit, it holds
+   * a moment and then scrolls round, its copy following a gap behind, so the loop has no seam.
+   */
+  & .af-marquee {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  & .af-marquee > [aria-hidden] {
+    display: none;
+  }
+
+  & [data-af-lit] .af-marquee[data-overrun] {
+    text-overflow: clip;
+    mask-image: linear-gradient(to right, #000 calc(100% - 1.5em), transparent);
+  }
+
+  & [data-af-lit] .af-marquee[data-overrun] > span {
+    display: inline-block;
+    padding-right: 2.5em;
+    animation: af-marquee var(--marquee-time) linear 0.6s infinite;
+  }
+
   /* ---- Dock: type and marks ---- */
 
   & [data-dock] {
     position: relative;
     isolation: isolate;
-    anchor-scope: --dock-lit, --dock-here;
+    anchor-scope: --dock-at;
   }
 
   & :is([data-dock="destinations"], [data-dock="keys"]) {
@@ -117,6 +150,7 @@
   /* The panel takes its padding from the margin, so the keys stay where they were. */
   & [data-dock="keys"] {
     margin: calc(-1 * var(--dock-pad));
+    border-radius: calc(var(--key-radius) + var(--dock-pad));
   }
 
   & [data-dock="destinations"] [data-af="word"].stage-nav-word {
@@ -130,31 +164,38 @@
 
   & [data-af="word"][aria-current="page"] {
     background-color: var(--dock-here);
-    anchor-name: --dock-here;
   }
 
-  & [data-dock] [data-af-lit] {
-    anchor-name: --dock-lit;
+  /* The item the highlight stands on: the lit one, or the last one lit (ui/focus-lit.ts). */
+  & [data-dock] [data-dock-at] {
+    anchor-name: --dock-at;
   }
 
-  & [data-dock="destinations"] [data-af="word"][aria-current="page"][data-af-lit] {
-    anchor-name: --dock-lit, --dock-here;
-  }
-
-  & [data-dock="keys"] button {
+  /* A key keeps its cap; the lit one gives it up for the highlight behind it. */
+  & [data-dock="keys"] button[data-af-lit] {
     border-color: transparent;
     background-color: transparent;
   }
 
-  /* The one highlight. It waits where you are, so it enters a group from there. */
+  /* The keys' highlight takes their caps' shape. */
+  & [data-dock="keys"]::before {
+    border-radius: var(--key-radius);
+  }
+
+  /*
+   * The one highlight. It slides between the items of its group, and stays where it stands as focus
+   * leaves or enters the group, fading over the same 200ms as a standing item's fill, so a move to
+   * the crane or the cog reads as one hand-off: the highlight fades out where it is as the crane
+   * fills, and fades in on the item focus enters.
+   */
   & [data-dock]::before {
     content: "";
     position: absolute;
     z-index: -1;
-    top: anchor(--dock-lit top, anchor(--dock-here top, 50%));
-    bottom: anchor(--dock-lit bottom, anchor(--dock-here bottom, 50%));
-    left: anchor(--dock-lit left, anchor(--dock-here left, 50%));
-    right: anchor(--dock-lit right, anchor(--dock-here right, 50%));
+    top: anchor(--dock-at top, 50%);
+    bottom: anchor(--dock-at bottom, 50%);
+    left: anchor(--dock-at left, 50%);
+    right: anchor(--dock-at right, 50%);
     border-radius: var(--sh);
     background-color: var(--color-paper);
     opacity: 0;
@@ -163,7 +204,11 @@
       bottom 220ms var(--af-ease),
       left 220ms var(--af-ease),
       right 220ms var(--af-ease),
-      opacity 120ms linear;
+      opacity 200ms linear;
+  }
+
+  & [data-dock][data-dock-entering]::before {
+    transition: opacity 200ms linear;
   }
 
   & [data-dock]:has([data-af-lit])::before {
@@ -178,9 +223,12 @@
     color: var(--color-ink);
   }
 
-  /* A rail letter is a small target: it grows a little, so the fill reads from the couch. */
+  /*
+   * A rail letter is a small target: lit, it opens into a square as wide as the rail, so the fill
+   * reads from the couch, and the letters under it move down to make room.
+   */
   & [data-af="letter"][data-af-lit] {
-    transform: scale(1.1);
+    height: 2.5rem;
   }
 
   & [data-af="line"][data-af-lit] * {
@@ -210,5 +258,16 @@
   & .af-field input[data-af-lit] {
     border-color: var(--color-paper);
     background-color: transparent;
+  }
+}
+
+@keyframes af-marquee {
+  0%,
+  15% {
+    transform: translateX(0);
+  }
+
+  100% {
+    transform: translateX(-100%);
   }
 }

@@ -2,7 +2,7 @@ import { reportSessionEnded } from "@harakiri/jellyfin/generated";
 import type { QueryClient } from "@tanstack/react-query";
 import { noop } from "es-toolkit";
 
-import { useReturns } from "../stage/returns";
+import { resetReturns } from "../stage/returns";
 import { sessionQuery, signedIn } from "./session";
 
 /**
@@ -28,7 +28,7 @@ export const forgetSession = async (
   }
 
   await window.harakiri.session.clear();
-  useReturns.setState(useReturns.getInitialState(), true);
+  resetReturns();
   queryClient.clear();
   queryClient.setQueryData(sessionQuery.queryKey, null);
 };

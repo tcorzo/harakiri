@@ -53,11 +53,13 @@ export const libraryRootKey = ({ client, userId }: LibraryContext) =>
 const key = <const T extends readonly unknown[]>(ctx: LibraryContext, ...rest: T) =>
   [...libraryRootKey(ctx), ...rest] as const;
 
-// Random order is fixed for the life of the QueryClient: one programme per session.
+// Random order is fixed for the life of the QueryClient: one programme per session. Never stale and
+// never collected, so a screening, however long, comes back to the same films.
 export const heroQuery = (ctx: LibraryContext) =>
   queryOptions({
     queryKey: key(ctx, "hero"),
     staleTime: Number.POSITIVE_INFINITY,
+    gcTime: Number.POSITIVE_INFINITY,
     queryFn: async ({ signal }): Promise<BaseItemDto[]> => {
       const { data } = await getItems({
         client: ctx.client,
@@ -129,7 +131,7 @@ const PEOPLE_HITS = 12;
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
 /** By the server's sort name (which drops "The" and the like), falling back to the name. */
-export const bySortName = (items: readonly BaseItemDto[]): BaseItemDto[] =>
+const bySortName = (items: readonly BaseItemDto[]): BaseItemDto[] =>
   items.toSorted((a, b) =>
     collator.compare(a.SortName ?? a.Name ?? "", b.SortName ?? b.Name ?? "")
   );
@@ -171,7 +173,7 @@ export const ownEpisodes = (
     );
 
 /** Resume items first, then the next-up episodes not already among them. */
-export const mergeContinue = (
+const mergeContinue = (
   resume: readonly BaseItemDto[],
   nextUp: readonly BaseItemDto[]
 ): BaseItemDto[] => {
@@ -225,10 +227,10 @@ export const showsQuery = (ctx: LibraryContext) =>
     queryFn: async ({ signal }) => await allOfType(ctx, "Series", signal),
   });
 
-// Under "resume", so a finished screening refreshes it with the resume row.
+// Under "resume", so a finished screening refreshes it.
 export const continueWatchingQuery = (ctx: LibraryContext) =>
   queryOptions({
-    queryKey: key(ctx, "resume", "with-next-up"),
+    queryKey: key(ctx, "resume"),
     queryFn: async ({ signal }): Promise<BaseItemDto[]> => {
       const [resume, nextUp] = await Promise.all([
         getResumeItems({
@@ -252,7 +254,7 @@ export const continueWatchingQuery = (ctx: LibraryContext) =>
 /** A show's seasons in watching order (see orderSeasons). Under "seasons", so a screening refreshes it. */
 export const showSeasonsQuery = (ctx: LibraryContext, seriesId: ItemId) =>
   queryOptions({
-    queryKey: key(ctx, "seasons", seriesId, "show"),
+    queryKey: key(ctx, "seasons", seriesId),
     queryFn: async ({ signal }): Promise<BaseItemDto[]> => {
       const { data } = await getSeasons({
         client: ctx.client,
@@ -266,14 +268,14 @@ export const showSeasonsQuery = (ctx: LibraryContext, seriesId: ItemId) =>
     },
   });
 
-/** One season's own episodes (see ownEpisodes), in order. */
+/** One season's own episodes (see ownEpisodes), in order. Under "episodes", so a screening refreshes it. */
 export const seasonEpisodesQuery = (
   ctx: LibraryContext,
   seriesId: ItemId,
   season: { readonly id: ItemId; readonly number: number | null }
 ) =>
   queryOptions({
-    queryKey: key(ctx, "episodes", seriesId, season.id, "own"),
+    queryKey: key(ctx, "episodes", seriesId, season.id),
     queryFn: async ({ signal }): Promise<BaseItemDto[]> => {
       const { data } = await getEpisodes({
         client: ctx.client,
