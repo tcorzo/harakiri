@@ -80,12 +80,12 @@ export const audioOutputs: readonly {
 
 /** Pictures as the library has them. */
 export const pictures: readonly PictureSource[] = [
-  { range: "Dolby Vision", label: "Dolby Vision" },
-  { range: "Dolby Vision", label: "Dolby Vision base layer" },
-  { range: "HDR10+", label: "HDR10+" },
-  { range: "HDR10", label: "HDR10" },
-  { range: "HLG", label: "HLG" },
-  { range: "SDR", label: "SDR" },
+  { range: "Dolby Vision", label: "Dolby Vision", enhancementLayer: false },
+  { range: "Dolby Vision", label: "Dolby Vision", enhancementLayer: true },
+  { range: "HDR10+", label: "HDR10+", enhancementLayer: false },
+  { range: "HDR10", label: "HDR10", enhancementLayer: false },
+  { range: "HLG", label: "HLG", enhancementLayer: false },
+  { range: "SDR", label: "SDR", enhancementLayer: false },
 ];
 
 /** Display and GPU setups, as what mpv reports on each. */
@@ -96,10 +96,39 @@ export const displays: readonly {
   readonly observed: readonly Observation[];
 }[] = [
   { name: "HDR display, Vulkan", observed: [{ kind: "displayTarget", hdr: true }] },
+  {
+    name: "HDR display, Vulkan, enhancement layer applied",
+    observed: [
+      { kind: "displayTarget", hdr: true },
+      { kind: "enhancementLayer", layer: "applied" },
+    ],
+  },
+  {
+    name: "HDR display, Vulkan, enhancement layer dropped",
+    observed: [
+      { kind: "displayTarget", hdr: true },
+      { kind: "enhancementLayer", layer: "dropped" },
+    ],
+  },
+  {
+    name: "HDR display, Vulkan, enhancement layer with nothing to apply",
+    observed: [
+      { kind: "displayTarget", hdr: true },
+      { kind: "enhancementLayer", layer: "none" },
+    ],
+  },
   { name: "SDR display, Vulkan", observed: [{ kind: "displayTarget", hdr: false }] },
   {
     name: "HDR display, no Vulkan driver",
     observed: [{ kind: "rendererFailed" }, { kind: "displayTarget", hdr: false }],
+  },
+  {
+    name: "HDR display, legacy OpenGL only",
+    observed: [
+      { kind: "rendererFailed" },
+      { kind: "rendererFailed" },
+      { kind: "displayTarget", hdr: false },
+    ],
   },
   {
     name: "No working GPU renderer",
@@ -138,29 +167,29 @@ export const deliveries: readonly {
 }[] = [
   {
     name: "Direct play (harakiri's profile)",
-    picture: { range: "Dolby Vision", label: "Dolby Vision" },
+    picture: { range: "Dolby Vision", label: "Dolby Vision", enhancementLayer: false },
     sound: { carriage: "eac3", label: "E-AC3 Atmos 5.1" },
     delivery: { kind: "direct" },
   },
   {
     name: "Server transcode (Jellyfin Desktop's profile, the original bug)",
-    picture: { range: "Dolby Vision", label: "Dolby Vision" },
+    picture: { range: "Dolby Vision", label: "Dolby Vision", enhancementLayer: false },
     sound: { carriage: "eac3", label: "E-AC3 Atmos 5.1" },
     delivery: {
       kind: "transcode",
       reasons: ["HDR format not supported"],
-      picture: { range: "SDR", label: "SDR" },
+      picture: { range: "SDR", label: "SDR", enhancementLayer: false },
       sound: { carriage: "decode", label: "AAC 5.1" },
     },
   },
   {
     name: "Server transcode of a file it could not read",
-    picture: { range: "HDR10", label: "HDR10" },
+    picture: { range: "HDR10", label: "HDR10", enhancementLayer: false },
     sound: { carriage: "truehd", label: "TrueHD Atmos 7.1" },
     delivery: {
       kind: "transcode",
       reasons: ["Video stream not identified", "Audio stream not identified"],
-      picture: { range: "SDR", label: "SDR" },
+      picture: { range: "SDR", label: "SDR", enhancementLayer: false },
       sound: { carriage: "decode", label: "AAC 2.0" },
     },
   },

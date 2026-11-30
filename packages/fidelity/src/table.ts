@@ -1,4 +1,5 @@
 import type { FidelityView } from "./engine";
+import type { PictureSource } from "./model";
 import {
   audioOutputs,
   deliveries,
@@ -10,10 +11,17 @@ import {
   soundTracks,
 } from "./scenarios";
 
-const hdr10Picture = pictures.find((p) => p.range === "HDR10") ?? {
-  range: "HDR10",
-  label: "HDR10",
-};
+const hdr10Picture =
+  pictures.find((p) => p.range === "HDR10") ??
+  ({
+    range: "HDR10",
+    label: "HDR10",
+    enhancementLayer: false,
+  } satisfies PictureSource);
+
+/** A row name for each picture: two Dolby Vision pictures differ only in their enhancement layer. */
+const pictureName = (picture: PictureSource): string =>
+  picture.enhancementLayer ? `${picture.label} with an enhancement layer` : picture.label;
 
 const graphemes = new Intl.Segmenter();
 const width = (text: string): number => [...graphemes.segment(text)].length;
@@ -76,7 +84,7 @@ export const renderTables = (): string => {
     ...table(
       ["Picture", ...displays.map((d) => d.name)],
       pictures.map((picture) => [
-        picture.label,
+        pictureName(picture),
         ...displays.map((display) => marked(pictureCell(picture, display))),
       ])
     ),
@@ -89,7 +97,9 @@ export const renderTables = (): string => {
         displays.flatMap((display) => {
           const view = pictureCell(picture, display);
 
-          return view.downgrades.length === 0 ? [] : [[picture.label, display.name, why(view)]];
+          return view.downgrades.length === 0
+            ? []
+            : [[pictureName(picture), display.name, why(view)]];
         })
       )
     ),

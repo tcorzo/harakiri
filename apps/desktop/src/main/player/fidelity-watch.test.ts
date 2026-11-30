@@ -52,7 +52,7 @@ const receiver: AudioOutput = { kind: "known", name: "AV receiver", bitstream: [
 
 const start = () =>
   startFidelity({
-    picture: { range: "HDR10", label: "HDR10" },
+    picture: { range: "HDR10", label: "HDR10", enhancementLayer: false },
     sound: { carriage: "eac3", label: "E-AC3" },
     delivery: { kind: "direct" },
     output: receiver,

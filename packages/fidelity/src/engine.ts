@@ -67,6 +67,7 @@ export const startFidelity = (start: FidelityStart): FidelityState => ({
     display: "unknown",
     hdrSignalling: start.hdrSignalling,
     scaled: null,
+    enhancementLayer: "unknown",
   },
 });
 
@@ -114,7 +115,7 @@ export const fidelityView = (state: FidelityState): FidelityView => {
 
   const downgrades = [
     transcoded("picture", state.picture, now.picture, bestPictureFact, state.delivery),
-    picture.downgrade,
+    ...picture.downgrades,
     scalePlan(now.picture, state.pictureWorld),
     transcoded("sound", state.sound, now.sound, bestSoundFact, state.delivery),
     sound.downgrade,
@@ -147,17 +148,24 @@ const learn = (state: FidelityState, observation: Observation): FidelityState =>
     })
     .with({ kind: "rendererFailed" }, (): FidelityState => ({
       ...state,
-      // A new renderer has not shown what the display takes yet.
+      // A new renderer has not shown what the display takes, or what it composes, yet.
       pictureWorld: {
         ...state.pictureWorld,
         renderer: nextRenderer(state.pictureWorld.renderer),
         display: "unknown",
+        enhancementLayer: "unknown",
       },
     }))
     .with({ kind: "displayTarget" }, ({ hdr }): FidelityState => ({
       ...state,
       pictureWorld: { ...state.pictureWorld, display: hdr ? "hdr" : "sdr" },
     }))
+    // Only a picture expected to carry the layer can lose it.
+    .with({ kind: "enhancementLayer" }, ({ layer }): FidelityState =>
+      played(state).picture?.enhancementLayer === true
+        ? { ...state, pictureWorld: { ...state.pictureWorld, enhancementLayer: layer } }
+        : state
+    )
     .with({ kind: "outputSize" }, ({ output, picture }): FidelityState => ({
       ...state,
       pictureWorld: {
