@@ -4,9 +4,20 @@ import { fidelityView, observe, startFidelity } from "./engine";
 import type { FidelityStart } from "./engine";
 import type { AudioOutput, Observation, PictureSource, SoundSource } from "./model";
 
-const dvP5: PictureSource = { range: "Dolby Vision", label: "Dolby Vision" };
-const hdr10: PictureSource = { range: "HDR10", label: "HDR10" };
-const sdr: PictureSource = { range: "SDR", label: "SDR" };
+const dvP5: PictureSource = {
+  range: "Dolby Vision",
+  label: "Dolby Vision",
+  enhancementLayer: false,
+};
+
+const dvP7: PictureSource = {
+  range: "Dolby Vision",
+  label: "Dolby Vision",
+  enhancementLayer: true,
+};
+
+const hdr10: PictureSource = { range: "HDR10", label: "HDR10", enhancementLayer: false };
+const sdr: PictureSource = { range: "SDR", label: "SDR", enhancementLayer: false };
 const eac3: SoundSource = { carriage: "eac3", label: "E-AC3 5.1" };
 const dtsHd: SoundSource = { carriage: "dts-hd", label: "DTS-HD MA 7.1" };
 const dts: SoundSource = { carriage: "dts", label: "DTS 5.1" };
@@ -202,6 +213,130 @@ describe("picture", () => {
     expect(view.downgrades[0]?.message).toBe(
       "The display takes SDR only, so HDR10 is tone-mapped to SDR."
     );
+  });
+});
+
+describe("enhancement layer", () => {
+  const hdrDisplay: Observation = { kind: "displayTarget", hdr: true };
+
+  const dropped = {
+    leg: "picture",
+    from: "Dolby Vision with its enhancement layer mapped to HDR10",
+    to: "Dolby Vision base layer mapped to HDR10",
+    reason: { kind: "enhancementLayerDropped" },
+    message:
+      "The enhancement layer did not reach the picture, so only the Dolby Vision base layer plays.",
+  } as const;
+
+  it("the layer is not claimed until mpv shows it", () => {
+    const { view } = run(start({ picture: dvP7 }), hdrDisplay);
+    expect(view.facts[0]).toStrictEqual({ text: "Dolby Vision mapped to HDR10", state: "mapped" });
+    expect(view.downgrades).toStrictEqual([]);
+  });
+
+  it("an applied layer is in the fact", () => {
+    const { view } = run(start({ picture: dvP7 }), hdrDisplay, {
+      kind: "enhancementLayer",
+      layer: "applied",
+    });
+
+    expect(view.facts[0]).toStrictEqual({
+      text: "Dolby Vision with its enhancement layer mapped to HDR10",
+      state: "mapped",
+    });
+    expect(view.downgrades).toStrictEqual([]);
+  });
+
+  it("a dropped layer is a downgrade", () => {
+    const { view } = run(start({ picture: dvP7 }), hdrDisplay, {
+      kind: "enhancementLayer",
+      layer: "dropped",
+    });
+
+    expect(view.facts[0]).toStrictEqual({
+      text: "Dolby Vision base layer mapped to HDR10",
+      state: "mapped",
+    });
+    expect(view.downgrades).toStrictEqual([dropped]);
+  });
+
+  it("no layer to apply is not a downgrade", () => {
+    const { view } = run(start({ picture: dvP7 }), hdrDisplay, {
+      kind: "enhancementLayer",
+      layer: "none",
+    });
+
+    expect(view.facts[0]).toStrictEqual({ text: "Dolby Vision mapped to HDR10", state: "mapped" });
+    expect(view.downgrades).toStrictEqual([]);
+  });
+
+  it("the legacy renderer drops the layer", () => {
+    const { view } = run(
+      start({ picture: dvP7 }),
+      { kind: "rendererFailed" },
+      { kind: "rendererFailed" }
+    );
+
+    expect(view.renderer).toBe("opengl-legacy");
+    expect(view.facts[0]).toStrictEqual({
+      text: "Dolby Vision base layer tone-mapped to SDR",
+      state: "mapped",
+    });
+    expect(view.downgrades).toStrictEqual([
+      {
+        leg: "picture",
+        from: "Dolby Vision mapped to HDR10",
+        to: "Dolby Vision base layer tone-mapped to SDR",
+        reason: { kind: "rendererFailed", renderer: "opengl-legacy" },
+        message:
+          "Vulkan could not start, so harakiri renders with the legacy OpenGL renderer, which cannot send HDR. Dolby Vision is tone-mapped to SDR.",
+      },
+      dropped,
+    ]);
+  });
+
+  it("a picture without a layer ignores enhancement-layer observations", () => {
+    for (const picture of [hdr10, dvP5]) {
+      const before = run(start({ picture }), hdrDisplay).view;
+
+      const after = run(start({ picture }), hdrDisplay, {
+        kind: "enhancementLayer",
+        layer: "dropped",
+      }).view;
+
+      expect([after.facts, after.downgrades]).toStrictEqual([before.facts, before.downgrades]);
+    }
+  });
+
+  it("a step-down forgets what the old renderer composed", () => {
+    const { view } = run(
+      start({ picture: dvP7 }),
+      hdrDisplay,
+      { kind: "enhancementLayer", layer: "applied" },
+      { kind: "rendererFailed" }
+    );
+
+    expect(view.renderer).toBe("opengl");
+    expect(view.facts[0]).toStrictEqual({
+      text: "Dolby Vision tone-mapped to SDR",
+      state: "mapped",
+    });
+    expect(view.downgrades.map(({ reason }) => reason)).toStrictEqual([
+      { kind: "rendererFailed", renderer: "opengl" },
+    ]);
+  });
+
+  it("an applied layer keeps its wording when tone-mapped", () => {
+    const { view } = run(
+      start({ picture: dvP7 }),
+      { kind: "displayTarget", hdr: false },
+      { kind: "enhancementLayer", layer: "applied" }
+    );
+
+    expect(view.facts[0]).toStrictEqual({
+      text: "Dolby Vision with its enhancement layer tone-mapped to SDR",
+      state: "mapped",
+    });
   });
 });
 

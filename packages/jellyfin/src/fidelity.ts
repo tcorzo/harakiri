@@ -25,8 +25,8 @@ export type PictureClass =
       readonly profile: number | null;
       readonly compatibility: DolbyVisionCompatibility;
       readonly hdr10Plus: boolean;
-      /** Profile 7 with an enhancement layer: mpv 0.41 plays the base layer plus RPU only. */
-      readonly playback: "complete" | "base-layer-only";
+      /** Profile 7 with an enhancement layer (DOVIWithEL), which mpv composes on gpu-next. */
+      readonly enhancementLayer: boolean;
     };
 
 export type SoundFormat =
@@ -161,7 +161,7 @@ const dolbyVision = (
   profile: stream.DvProfile ?? null,
   compatibility,
   hdr10Plus: options.hdr10Plus ?? stream.Hdr10PlusPresentFlag === true,
-  playback: options.enhancementLayer === true ? "base-layer-only" : "complete",
+  enhancementLayer: options.enhancementLayer === true,
 });
 
 // The server's own range classification is the source of truth. A DOVIInvalid
@@ -334,21 +334,12 @@ const compareSound = (a: SoundClass, b: SoundClass): number =>
   channelCount(b) - channelCount(a) ||
   SOUND[a.format].rank - SOUND[b.format].rank;
 
-const pictureLabel = (picture: PictureClass): string =>
-  picture.range === "Dolby Vision" && picture.playback === "base-layer-only"
-    ? "Dolby Vision (base layer)"
-    : picture.range;
-
 const soundLabel = (sound: SoundClass): string =>
   sound.format === "Other" ? sound.codec.toUpperCase() : sound.format;
 
 const pictureSignal = (picture: PictureClass): string => {
   if (picture.delivery === "native") {
     return picture.range;
-  }
-
-  if (picture.range === "Dolby Vision" && picture.playback === "base-layer-only") {
-    return "Dolby Vision base layer mapped to HDR10";
   }
 
   return `${picture.range} mapped to HDR10`;
@@ -394,7 +385,7 @@ export const classifyFidelity = (
       : tracks.find((track) => track.streamIndex === options.audioStreamIndex);
 
   const sound = chosen ?? null;
-  const pictureNote = join(picture.resolution, pictureLabel(picture));
+  const pictureNote = join(picture.resolution, picture.range);
   const signal: SignalFact[] = [{ text: pictureSignal(picture), state: picture.delivery }];
 
   if (sound !== null) {

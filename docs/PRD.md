@@ -100,14 +100,14 @@ Playback runs in mpv's own fullscreen window, which is required for HDR.
 
 Acceptance:
 
-- Every fixture class in the census list plays: DV 5, DV 7 (base layer plus RPU), DV 8.1, HDR10, HDR10+, SDR H.264, Hi10P, AV1, VC-1, and MPEG-TS.
+- Every fixture class in the census list plays: DV 5, DV 7 (with its enhancement layer), DV 8.1, HDR10, HDR10+, SDR H.264, Hi10P, AV1, VC-1, and MPEG-TS.
 - The harness tiers in "How harakiri proves fidelity" pass for picture and sound.
 - Quitting the player returns to the title page with the resume position updated.
 
 ## Fidelity rules
 
 - **Picture.** mpv runs with `vo=gpu-next`, Vulkan, and `target-colorspace-hint`. Dolby Vision is delivered to the display as HDR10: libplacebo applies the RPU, and mpv outputs PQ. A native Dolby Vision signal over HDMI is out of scope. HDR10+ dynamic metadata is applied by libplacebo. KDE does not advertise HLG, so HLG would reach the compositor as PQ (the library has none).
-- **Dolby Vision 7 enhancement layer.** mpv 0.41 plays the base layer plus RPU. The full enhancement layer needs mpv master with libplacebo 7.387 or newer. harakiri now ships its own mpv build (mpv 0.42.0, libplacebo 7.387.0), but those 21 files stay marked degraded until the player applies and reports the enhancement layer.
+- **Dolby Vision 7 enhancement layer.** harakiri's own mpv build (mpv 0.42.0, libplacebo 7.387.0) composes the full enhancement layer into the picture on `vo=gpu-next`, with Vulkan or OpenGL. The player reports what mpv shows: "Dolby Vision with its enhancement layer mapped to HDR10" once the layer reaches the picture. If mpv drops it (the legacy OpenGL renderer, or a failed setup), the note names the "Dolby Vision base layer" and the downgrade is "enhancement layer dropped". The 21 files are degraded only then.
 - **Sound.** mpv bitstreams AC3, E-AC3 (including Atmos), TrueHD (including Atmos), DTS, DTS-HD MA, and DTS:X with `--audio-spdif=ac3,eac3,dts-hd,truehd`. Atmos and DTS:X live inside the bitstream, so a byte-identical bitstream carries them. Each play bitstreams only the codecs the default PipeWire sink lists as IEC 61937 formats.
 - **Reliable playback over best quality.** Every play aims for its best signal and steps down when the output path cannot carry it, so something always plays. `packages/fidelity` decides each step, and the player applies it to mpv while playing. Each step is a downgrade with a reason and a sentence the UI can show.
   - Sound: bitstream, then decoded PCM, then no sound with the picture carrying on. An output that does not list a codec gets it decoded. A bitstream that stops playing, which mpv's PipeWire output signals only by warnings, steps down to decoding mid-play. A DTS-HD track is decoded rather than cut to its lossy DTS core.
@@ -174,7 +174,6 @@ Everything committed runs and validates from a fresh clone on any machine: no NA
 ## Out of scope for the MVP
 
 - A native Dolby Vision signal over HDMI.
-- The full Dolby Vision 7 enhancement layer (needs a custom mpv build).
 - A React overlay over live video.
 - Windows and macOS builds.
 - Several servers at once, offline downloads, and music.
@@ -184,4 +183,3 @@ Everything committed runs and validates from a fresh clone on any machine: no NA
 
 - How far the mpv-drawn controls can carry the visual world in ASS.
 - Whether mpv's SDL gamepad input stays reliable when focus moves. If it does not, the fallback is the Chromium Gamepad API in the background or a native reader in the main process.
-- When harakiri ships its own mpv build (Flatpak with mpv master and libplacebo 7.387) to unlock the enhancement layer.

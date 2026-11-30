@@ -1,11 +1,11 @@
 import { setImmediate } from "node:timers/promises";
 
 import { startFidelity } from "@harakiri/fidelity";
-import type { AudioOutput } from "@harakiri/fidelity";
+import type { AudioOutput, Delivery, PictureSource } from "@harakiri/fidelity";
 import { afterEach, describe, expect, it } from "vitest";
 import type { z } from "zod";
 
-import { watchFidelity } from "./fidelity-watch";
+import { routeMpvLog, watchFidelity } from "./fidelity-watch";
 import type { FidelityMpv, FidelityWatch } from "./fidelity-watch";
 
 /** A property value as mpv reports it to the watcher. */
@@ -15,7 +15,13 @@ type MpvValue =
   | { readonly gamma: string }
   | { readonly w: number; readonly h: number }
   | { readonly dw: number; readonly dh: number }
-  | readonly { readonly id: number; readonly type: string; readonly albumart?: boolean }[];
+  | { readonly fresh: readonly { readonly desc: string }[]; readonly redraw: readonly [] }
+  | readonly {
+      readonly id: number;
+      readonly type: string;
+      readonly albumart?: boolean;
+      readonly dependent?: boolean;
+    }[];
 
 type SetValue = Parameters<FidelityMpv["setProperty"]>[1];
 
@@ -25,9 +31,12 @@ type SetValue = Parameters<FidelityMpv["setProperty"]>[1];
  */
 const fakeMpv = (props: Map<string, MpvValue>, react: (name: string, value: SetValue) => void) => {
   const sets: [string, SetValue][] = [];
+  const reads: string[] = [];
 
   const mpv: FidelityMpv = {
     getProperty: async <T>(name: string, schema: z.ZodType<T>) => {
+      reads.push(name);
+
       if (!props.has(name)) {
         throw new Error("property unavailable");
       }
@@ -45,35 +54,47 @@ const fakeMpv = (props: Map<string, MpvValue>, react: (name: string, value: SetV
     },
   };
 
-  return { mpv, sets };
+  return { mpv, sets, reads };
 };
 
 const receiver: AudioOutput = { kind: "known", name: "AV receiver", bitstream: ["eac3", "truehd"] };
 
-const start = () =>
+const hdr10: PictureSource = { range: "HDR10", label: "HDR10", enhancementLayer: false };
+
+/** A Dolby Vision profile 7 file with a full enhancement layer. */
+const fel: PictureSource = { range: "Dolby Vision", label: "Dolby Vision", enhancementLayer: true };
+
+const start = (picture: PictureSource, delivery: Delivery) =>
   startFidelity({
-    picture: { range: "HDR10", label: "HDR10" },
+    picture,
     sound: { carriage: "eac3", label: "E-AC3" },
-    delivery: { kind: "direct" },
+    delivery,
     output: receiver,
     hdrSignalling: "colour-management",
   });
 
 const watches: FidelityWatch[] = [];
 
-const watcherOn = (mpv: FidelityMpv, options: { paused?: boolean } = {}) => {
+const watcherOn = (
+  mpv: FidelityMpv,
+  options: { paused?: boolean; picture?: PictureSource; delivery?: Delivery } = {}
+) => {
   const changes: string[][] = [];
 
-  const watcher = watchFidelity(mpv, start(), {
-    aid: () => 1,
-    paused: () => options.paused ?? false,
-    video: true,
-    startSeconds: 0,
-    intervalMs: 60_000,
-    onChange: (view) => {
-      changes.push(view.facts.map((fact) => fact.text));
-    },
-  });
+  const watcher = watchFidelity(
+    mpv,
+    start(options.picture ?? hdr10, options.delivery ?? { kind: "direct" }),
+    {
+      aid: () => 1,
+      paused: () => options.paused ?? false,
+      video: true,
+      startSeconds: 0,
+      intervalMs: 60_000,
+      onChange: (view) => {
+        changes.push(view.facts.map((fact) => fact.text));
+      },
+    }
+  );
 
   watches.push(watcher);
 
@@ -92,6 +113,8 @@ const sampleEach = async <T>(
     await watcher.sample();
   }
 };
+
+const pictureFact = (watcher: FidelityWatch) => watcher.view().facts[0]?.text;
 
 const samples = async (watcher: FidelityWatch, count: number) => {
   await sampleEach(watcher, Array.from({ length: count }), () => {});
@@ -301,5 +324,234 @@ describe("fidelity watcher", () => {
       text: "TrueHD Atmos decoded to PCM",
       state: "decoded",
     });
+  });
+
+  describe("the Dolby Vision 7 enhancement layer", () => {
+    const composed = {
+      fresh: [{ desc: "color decoding, reshaping, enhancement layer" }],
+      redraw: [],
+    } as const;
+
+    const baseOnly = { fresh: [{ desc: "color decoding, reshaping" }], redraw: [] } as const;
+
+    const withLayer = [
+      { id: 1, type: "video" },
+      { id: 2, type: "video", dependent: true },
+      { id: 1, type: "audio" },
+    ] as const;
+
+    const playing = (passes: MpvValue, tracks: MpvValue = withLayer) =>
+      new Map<string, MpvValue>([
+        ["current-ao", "pipewire"],
+        ["current-vo", "gpu-next"],
+        ["video-target-params", { gamma: "pq" }],
+        ["vo-passes", passes],
+        ["track-list", tracks],
+      ]);
+
+    it("a pass seen once marks the layer applied, whatever later samples show", async () => {
+      const props = playing(composed);
+      const { mpv } = fakeMpv(props, () => {});
+      const { watcher } = watcherOn(mpv, { picture: fel });
+
+      await samples(watcher, 1);
+      expect(pictureFact(watcher)).toBe("Dolby Vision with its enhancement layer mapped to HDR10");
+
+      props.set("vo-passes", baseOnly);
+      props.set("track-list", [{ id: 1, type: "video" }]);
+      await samples(watcher, 12);
+      expect(pictureFact(watcher)).toBe("Dolby Vision with its enhancement layer mapped to HDR10");
+      expect(watcher.view().downgrades).toStrictEqual([]);
+    });
+
+    it("no pass in a whole window means no layer to apply", async () => {
+      const { mpv } = fakeMpv(playing(baseOnly), () => {});
+      const { watcher } = watcherOn(mpv, { picture: fel });
+
+      await samples(watcher, 10);
+      expect(pictureFact(watcher)).toBe("Dolby Vision mapped to HDR10");
+      expect(watcher.view().downgrades).toStrictEqual([]);
+    });
+
+    it("a pass after a window without one still marks the layer applied", async () => {
+      const props = playing(baseOnly);
+      const { mpv } = fakeMpv(props, () => {});
+      const { watcher } = watcherOn(mpv, { picture: fel });
+
+      await samples(watcher, 10);
+      expect(pictureFact(watcher)).toBe("Dolby Vision mapped to HDR10");
+
+      props.set("vo-passes", composed);
+      await samples(watcher, 1);
+      expect(pictureFact(watcher)).toBe("Dolby Vision with its enhancement layer mapped to HDR10");
+      expect(watcher.view().downgrades).toStrictEqual([]);
+    });
+
+    it("a transcode that encodes the picture never reads vo-passes", async () => {
+      const { mpv, reads } = fakeMpv(playing(composed), () => {});
+
+      const { watcher } = watcherOn(mpv, {
+        picture: fel,
+        delivery: {
+          kind: "transcode",
+          reasons: ["VideoCodecNotSupported"],
+          picture: { range: "SDR", label: "SDR", enhancementLayer: false },
+          sound: { carriage: "eac3", label: "E-AC3" },
+        },
+      });
+
+      await samples(watcher, 12);
+      expect(reads).not.toContain("vo-passes");
+    });
+
+    it("a transcode that copies the picture still reads the layer", async () => {
+      const { mpv, reads } = fakeMpv(playing(composed), () => {});
+
+      const { watcher } = watcherOn(mpv, {
+        picture: fel,
+        delivery: {
+          kind: "transcode",
+          reasons: ["AudioCodecNotSupported"],
+          picture: fel,
+          sound: { carriage: "eac3", label: "E-AC3" },
+        },
+      });
+
+      await samples(watcher, 1);
+      expect(reads).toContain("vo-passes");
+      expect(pictureFact(watcher)).toBe("Dolby Vision with its enhancement layer mapped to HDR10");
+    });
+
+    it("no pass and no dependent track means the layer was dropped", async () => {
+      const { mpv } = fakeMpv(playing(baseOnly, [{ id: 1, type: "video" }]), () => {});
+      const { watcher } = watcherOn(mpv, { picture: fel });
+
+      await samples(watcher, 9);
+      expect(watcher.view().downgrades).toStrictEqual([]);
+      await samples(watcher, 1);
+      expect(pictureFact(watcher)).toBe("Dolby Vision base layer mapped to HDR10");
+      expect(watcher.view().downgrades.map((d) => d.reason)).toStrictEqual([
+        { kind: "enhancementLayerDropped" },
+      ]);
+    });
+
+    it("samples with no frame do not count", async () => {
+      const props = playing({ fresh: [], redraw: [] }, [{ id: 1, type: "video" }]);
+      const { mpv } = fakeMpv(props, () => {});
+      const { watcher } = watcherOn(mpv, { picture: fel });
+
+      await samples(watcher, 20);
+      props.set("vo-passes", baseOnly);
+      await samples(watcher, 9);
+      expect(watcher.view().downgrades).toStrictEqual([]);
+      await samples(watcher, 1);
+      expect(watcher.view().downgrades.map((d) => d.reason)).toStrictEqual([
+        { kind: "enhancementLayerDropped" },
+      ]);
+    });
+
+    it("an enhancement-layer warning drops the layer", async () => {
+      const { mpv } = fakeMpv(playing(baseOnly), () => {});
+      const { watcher } = watcherOn(mpv, { picture: fel });
+
+      watcher.enhancementLayerWarning();
+      await samples(watcher, 1);
+      expect(pictureFact(watcher)).toBe("Dolby Vision base layer mapped to HDR10");
+      expect(watcher.view().downgrades.map((d) => d.reason)).toStrictEqual([
+        { kind: "enhancementLayerDropped" },
+      ]);
+    });
+
+    it("a renderer step-down reselects the base layer, never the dependent layer", async () => {
+      const props = new Map<string, MpvValue>([
+        ["current-ao", "pipewire"],
+        [
+          "track-list",
+          [
+            { id: 2, type: "video", dependent: true },
+            { id: 1, type: "video" },
+            { id: 1, type: "audio" },
+          ],
+        ],
+      ]);
+
+      const { mpv, sets } = fakeMpv(props, () => {});
+      const { watcher } = watcherOn(mpv, { picture: fel });
+
+      watcher.rendererError();
+      await samples(watcher, 1);
+      expect(sets).toStrictEqual([
+        ["gpu-api", "opengl"],
+        ["vo", "gpu-next"],
+        ["vid", 1],
+        ["time-pos", 0],
+      ]);
+    });
+
+    it("a file without a layer never reads vo-passes", async () => {
+      const { mpv, reads } = fakeMpv(playing(composed), () => {});
+      const { watcher } = watcherOn(mpv);
+
+      await samples(watcher, 12);
+      expect(reads).not.toContain("vo-passes");
+      expect(pictureFact(watcher)).toBe("HDR10");
+    });
+  });
+});
+
+describe(routeMpvLog, () => {
+  it("libplacebo's enhancement-layer error drops the layer, not the renderer", () => {
+    expect(
+      routeMpvLog({
+        prefix: "vo/gpu-next/libplacebo",
+        level: "error",
+        text: "Failed sampling enhancement layer; falling back to base-layer-only rendering\n",
+      })
+    ).toBe("enhancementLayer");
+  });
+
+  // The `vf` prefixes are not taken from mpv: routing reads only the text.
+  it.each([
+    {
+      prefix: "mkv",
+      text: "Dolby Vision EL: 'dovi_split' BSF not available in libavcodec; rendering base layer only.\n",
+    },
+    {
+      prefix: "lavf",
+      text: "Dolby Vision EL: 'dovi_split' BSF not available in libavcodec; rendering base layer only.\n",
+    },
+    {
+      prefix: "vf",
+      text: "Failed to set up enhancement-layer decoder; rendering base layer only.\n",
+    },
+    { prefix: "vf", text: "Failed to set up enhancement-layer pairing.\n" },
+    {
+      prefix: "vo/gpu-next",
+      text: "Failed setting up enhancement layer; rendering base layer only.\n",
+    },
+  ])("mpv's warning under $prefix drops the layer: $text", ({ prefix, text }) => {
+    expect(routeMpvLog({ prefix, level: "warn", text })).toBe("enhancementLayer");
+  });
+
+  it("an unrelated vo error is the renderer's", () => {
+    expect(
+      routeMpvLog({
+        prefix: "vo/gpu-next",
+        level: "error",
+        text: "Failed initializing any suitable GPU context!\n",
+      })
+    ).toBe("renderer");
+  });
+
+  it("an ao warning is the audio output's", () => {
+    expect(
+      routeMpvLog({ prefix: "ao/pipewire", level: "warn", text: "Stream in error state\n" })
+    ).toBe("audioOutput");
+  });
+
+  it("an unrelated vo warning goes nowhere", () => {
+    expect(
+      routeMpvLog({ prefix: "vo/gpu-next", level: "warn", text: "Unsupported format\n" })
+    ).toBeNull();
   });
 });
