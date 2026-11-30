@@ -12,7 +12,7 @@ import { rootRem } from "../ui/marks";
 import { useReducedMotion } from "../ui/reduced-motion";
 import { cardGapRem } from "./cards";
 import type { RowPreset } from "./cards";
-import { shelfCardKey, shelfRowKey } from "./keys";
+import { shelfCardKey, shelfRowKey, shelfRowOfCard } from "./keys";
 
 /** The red tab of a section head: a fine rule, as tall as the type. */
 export const HeadTab = () => (
@@ -236,10 +236,23 @@ export type StackRow =
       readonly name: string;
       readonly entries: readonly Entry[];
       readonly preset: RowPreset;
-      /** The card the row mounts scrolled to: the one a return lands on (`useArrival`). */
-      readonly startIndex?: number;
     }
   | { readonly id: string; readonly name: string; readonly people: readonly Person[] };
+
+/** Whether a row has anything to show: a stack leaves out a row with no cards. */
+export const hasCards = (row: StackRow): boolean =>
+  ("people" in row ? row.people.length : row.entries.length) > 0;
+
+/** The card in `row` whose key is `key`, as an index, or undefined when the row does not hold it. */
+const indexOfCard = (row: StackRow, key: string | undefined): number | undefined => {
+  if (key === undefined || "people" in row || shelfRowOfCard(key) !== row.id) {
+    return undefined;
+  }
+
+  const at = row.entries.findIndex((entry) => shelfCardKey(row.id, entry.id) === key);
+
+  return at === -1 ? undefined : at;
+};
 
 /** How a screen sets its stack of rows. */
 export interface StackLayout {
@@ -275,11 +288,13 @@ const rowTop = (rows: readonly StackRow[], index: number, gapRem: number): numbe
 
 /**
  * Rows set one under another, which slide so the active row rests at the layout's anchor. Rows above
- * it fade out, and the pictures of rows below it dim, so the active row leads.
+ * it fade out, and the pictures of rows below it dim, so the active row leads. A row with no cards
+ * is left out, so a row that fills or empties later never moves which row is active.
  */
 const RowStackView = ({
-  rows,
-  active,
+  rows: every,
+  activeRow,
+  openAt,
   layout: { gapRem, anchorRem, idle, slideMs },
   server,
   onFocusEntry,
@@ -288,8 +303,10 @@ const RowStackView = ({
   onPressPerson = noop,
 }: {
   readonly rows: readonly StackRow[];
-  /** The row focus is in; -1 while focus is elsewhere on the screen. */
-  readonly active: number;
+  /** The id of the row focus is in; null while focus is elsewhere on the screen. */
+  readonly activeRow: string | null;
+  /** The card a return lands on (`useArrival`): its row mounts scrolled to it. */
+  readonly openAt?: string;
   readonly layout: StackLayout;
   readonly server: ServerUrl;
   readonly onFocusEntry: (entry: Entry, rowId: string) => void;
@@ -297,6 +314,8 @@ const RowStackView = ({
   readonly onFocusPerson?: (rowId: string) => void;
   readonly onPressPerson?: (person: Person) => void;
 }) => {
+  const rows = every.filter(hasCards);
+  const active = rows.findIndex((row) => row.id === activeRow);
   const waiting = active === -1;
 
   const shift =
@@ -337,7 +356,7 @@ const RowStackView = ({
               server={server}
               onFocusEntry={onFocusEntry}
               onPressEntry={onPressEntry}
-              startIndex={row.startIndex}
+              startIndex={indexOfCard(row, openAt)}
             />
           )}
         </section>

@@ -80,17 +80,17 @@ const stacked: readonly StackRow[] = [
 const inPlace: StackLayout = { gapRem: 2.5, anchorRem: 0, idle: "in-place", slideMs: 0 };
 
 const Stack = () => {
-  const [active, setActive] = useState(-1);
+  const [active, setActive] = useState<string | null>(null);
 
   return (
     <Stage>
       <RowStack
         rows={stacked}
-        active={active}
+        activeRow={active}
         layout={inPlace}
         server={server}
         onFocusEntry={(_, rowId) => {
-          setActive(stacked.findIndex((row) => row.id === rowId));
+          setActive(rowId);
         }}
         onPressEntry={noop}
       />

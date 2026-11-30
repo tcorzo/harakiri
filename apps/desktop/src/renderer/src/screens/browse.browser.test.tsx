@@ -8,13 +8,15 @@ import { continueWatchingQuery, filmsQuery, rawItemQuery, showsQuery } from "../
 import { signedIn } from "../data/session";
 import type { SignedIn } from "../data/session";
 import { shelfCardKey } from "../shelf/keys";
-import { destinationKey } from "../stage/destinations";
+import { destinationKey, destinationPath } from "../stage/destinations";
 import { expectPaths } from "../test/dpad";
 import { idOf, rawFilm } from "../test/items";
 import type { RawPlayable } from "../test/items";
 import { startSpatial, stopSpatial } from "../test/spatial";
-import { renderStage, stageSession } from "../test/stage";
+import { renderStage, stageSession, titleAt } from "../test/stage";
 import { focusFirst } from "../ui/focus";
+import { shelfIds } from "./browse";
+import { letterKey } from "./browse-grid";
 
 /** A film the server files under `sortName`, which is also its name unless `name` says otherwise. */
 const film = (n: number, sortName: string, options: RawPlayable, name = sortName) => ({
@@ -60,10 +62,11 @@ const filmNamed = (sortName: string): BaseItemDto => {
   return found;
 };
 
-const allKey = (sortName: string): string => shelfCardKey("films-all", idOf(filmNamed(sortName)));
+const allKey = (sortName: string): string =>
+  shelfCardKey(shelfIds.movies.all, idOf(filmNamed(sortName)));
 
 const startedKey = (sortName: string): string =>
-  shelfCardKey("films-started", idOf(filmNamed(sortName)));
+  shelfCardKey(shelfIds.movies.started, idOf(filmNamed(sortName)));
 
 const seedFilms = (queryClient: QueryClient, ctx: SignedIn): void => {
   queryClient.setQueryData(filmsQuery(ctx).queryKey, films);
@@ -85,7 +88,7 @@ describe("Movies and Shows", () => {
   afterEach(stopSpatial);
 
   it("leads with the films in progress, then every film A to Z", async () => {
-    const { requests } = await renderStage({ at: "/next/movies", seed: seedFilms });
+    const { requests } = await renderStage({ at: destinationPath.movies, seed: seedFilms });
 
     await expect
       .element(page.getByRole("region", { name: "In progress", exact: true }))
@@ -101,11 +104,22 @@ describe("Movies and Shows", () => {
       "A Film 3",
       "A Film 4",
     ]);
+    await expect.element(page.getByRole("main", { name: "Movies" })).toBeInTheDocument();
     expect(requests).toStrictEqual([]);
   });
 
+  it("sets no empty line under the lit title when the server has no overview", async () => {
+    await renderStage({ at: destinationPath.movies, seed: seedFilms });
+
+    const lit = page.getByRole("region", { name: "1 Film", exact: true });
+    await expect.element(lit).toBeVisible();
+
+    const lines = [...lit.element().querySelectorAll("p")];
+    expect(lines.filter((line) => line.textContent === "")).toStrictEqual([]);
+  });
+
   it("walks the grid and the rail with the d-pad", async () => {
-    await renderStage({ at: "/next/movies", seed: seedFilms });
+    await renderStage({ at: destinationPath.movies, seed: seedFilms });
 
     await expectPaths([
       // Up from the grid's first line is Movies on the top line.
@@ -114,13 +128,13 @@ describe("Movies and Shows", () => {
       {
         from: allKey("1 Film"),
         press: ["down", "down", "down", "left"],
-        lands: "a-letter-F",
+        lands: letterKey("F"),
       },
       // Right on a letter jumps to the first title filed under it.
-      { from: "a-letter-B", press: ["right"], lands: allKey("B Film 0") },
-      { from: "a-letter-A", press: ["right"], lands: allKey("A Film 0") },
+      { from: letterKey("B"), press: ["right"], lands: allKey("B Film 0") },
+      { from: letterKey("A"), press: ["right"], lands: allKey("A Film 0") },
       // C, D and E have no titles, so they take no focus.
-      { from: "a-letter-B", press: ["down"], lands: "a-letter-F" },
+      { from: letterKey("B"), press: ["down"], lands: letterKey("F") },
     ]);
 
     await expect
@@ -136,30 +150,33 @@ describe("Movies and Shows", () => {
   ] as const)(
     "gives card $card its focus back after Back from its title",
     async ({ title, press }) => {
-      const { router } = await renderStage({ at: "/next/movies", seed: seedFilms });
+      const { router } = await renderStage({ at: destinationPath.movies, seed: seedFilms });
 
       const deep = allKey(title);
 
       await expectPaths([{ from: allKey("1 Film"), press, lands: deep }]);
       await userEvent.keyboard("{Enter}");
 
-      await expect
-        .poll(() => router.state.location.pathname)
-        .toBe(`/next/title/${idOf(filmNamed(title))}`);
+      await expect.poll(() => router.state.location.pathname).toBe(titleAt(idOf(filmNamed(title))));
 
       await userEvent.keyboard("{Escape}");
 
-      await expect.poll(() => router.state.location.pathname).toBe("/next/movies");
+      await expect.poll(() => router.state.location.pathname).toBe(destinationPath.movies);
       await expect.poll(getCurrentFocusKey).toBe(deep);
     }
   );
 
   it("lands on the first card when the card a title opened from is gone", async () => {
-    const { router, queryClient } = await renderStage({ at: "/next/movies", seed: seedFilms });
+    const { router, queryClient } = await renderStage({
+      at: destinationPath.movies,
+      seed: seedFilms,
+    });
 
     await expect.poll(() => focusFirst(startedKey("F Film 3"))).toBe(true);
     await userEvent.keyboard("{Enter}");
-    await expect.poll(() => router.state.location.pathname).toContain("/next/title/");
+    await expect
+      .poll(() => router.state.location.pathname)
+      .toBe(titleAt(idOf(filmNamed("F Film 3"))));
 
     // F Film 3 was played to the end while its page was open: it is no longer in progress.
     queryClient.setQueryData(
@@ -169,7 +186,7 @@ describe("Movies and Shows", () => {
 
     await userEvent.keyboard("{Escape}");
 
-    await expect.poll(() => router.state.location.pathname).toBe("/next/movies");
+    await expect.poll(() => router.state.location.pathname).toBe(destinationPath.movies);
     await expect.poll(getCurrentFocusKey).toBe(startedKey("A Film 2"));
     // The d-pad stays live.
     await expectPaths([{ from: getCurrentFocusKey(), press: ["down"], lands: allKey("1 Film") }]);
@@ -177,7 +194,7 @@ describe("Movies and Shows", () => {
 
   it("keeps focus on the top line when there are no shows", async () => {
     const { requests } = await renderStage({
-      at: "/next/shows",
+      at: destinationPath.shows,
       seed: (queryClient, ctx) => {
         queryClient.setQueryData(showsQuery(ctx).queryKey, []);
         queryClient.setQueryData(continueWatchingQuery(ctx).queryKey, []);
@@ -185,6 +202,7 @@ describe("Movies and Shows", () => {
     });
 
     await expect.poll(getCurrentFocusKey).toBe(destinationKey("shows"));
+    await expect.element(page.getByRole("main", { name: "Shows" })).toBeInTheDocument();
     await expectPaths([
       { from: destinationKey("shows"), press: ["down"], lands: destinationKey("shows") },
     ]);

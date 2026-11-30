@@ -1,10 +1,6 @@
 import type { Direction } from "@harakiri/input";
 import type { ServerUrl } from "@harakiri/jellyfin";
-import {
-  FocusContext,
-  getCurrentFocusKey,
-  useFocusable,
-} from "@noriginmedia/norigin-spatial-navigation";
+import { FocusContext, useFocusable } from "@noriginmedia/norigin-spatial-navigation";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -18,22 +14,22 @@ import {
   showsQuery,
 } from "../data/queries";
 import { useSignedIn } from "../data/session";
-import { useNavigationGuard } from "../input/handlers";
 import { LauncherCard, launcherAddKey } from "../launcher/launcher-card";
 import { heroHoldMs, useHeroCycle } from "../library/hero-cycle";
 import { StagePlayAction, StageQuietAction } from "../shelf/actions";
 import { posterRow, stillRow } from "../shelf/cards";
-import type { RowPreset } from "../shelf/cards";
-import { shelfCardKey, shelfRowKey } from "../shelf/keys";
+import { shelfRowKey, shelfRowOfCard } from "../shelf/keys";
 import { EntryLine } from "../shelf/notes";
-import { RowStack } from "../shelf/rows";
+import { hasCards, RowStack } from "../shelf/rows";
 import type { StackLayout, StackRow } from "../shelf/rows";
 import { destinationKey, detailsKey, playKey, settingsKey } from "../stage/destinations";
+import { useMoveGuard } from "../stage/moves";
+import type { Move, MoveRule } from "../stage/moves";
 import { useOpenTitle } from "../stage/navigate";
 import { useArrival } from "../stage/returns";
 import { TitleMark } from "../stage/title-mark";
 import { Backdrop, backdropUrl, InkField } from "../stage/wash";
-import { focusFirst } from "../ui/focus";
+import { currentFocusKey, focusFirst } from "../ui/focus";
 import { ChevronMark } from "../ui/glyphs";
 
 const none: readonly Entry[] = [];
@@ -41,7 +37,7 @@ const none: readonly Entry[] = [];
 /** Leaving the launcher card returns to tonight's screening, or to Settings when there is none. */
 const leaveLauncher = [playKey, settingsKey] as const;
 
-const homeLayout: StackLayout = { gapRem: 3, anchorRem: 31, idle: "below", slideMs: 700 };
+export const homeLayout: StackLayout = { gapRem: 3, anchorRem: 31, idle: "below", slideMs: 700 };
 
 /** Where the rows fade in under the stage: just above the active row's resting place. */
 const horizonRem = homeLayout.anchorRem - 0.75;
@@ -49,70 +45,62 @@ const horizonRem = homeLayout.anchorRem - 0.75;
 /** Where the stage's block rests over its rows: its last line just above the active row. */
 const liftedRem = homeLayout.anchorRem + 4.25 + 12.5;
 
-interface HomeRow {
-  readonly id: string;
-  readonly name: string;
-  readonly entries: readonly Entry[];
-  readonly preset: RowPreset;
-}
+/** Home's rows by the ids their cards' keys carry. */
+export const homeRowIds = {
+  resume: "home-resume",
+  recent: "home-recent",
+  shows: "home-shows",
+  films: "home-films",
+} as const;
 
-/** Each row, left out when it is empty, opened on the card a return lands on. */
-const rowsOf = (
-  continuing: readonly Entry[],
-  recent: readonly Entry[],
-  shows: readonly Entry[],
-  films: readonly Entry[],
-  returnKey: string | undefined
-): readonly StackRow[] => {
-  const rows: readonly HomeRow[] = [
-    { id: "home-resume", name: "Continue Watching", entries: continuing, preset: stillRow },
-    { id: "home-recent", name: "Recently Added", entries: recent, preset: posterRow },
-    { id: "home-shows", name: "Shows", entries: shows, preset: posterRow },
-    { id: "home-films", name: "Movies", entries: films, preset: posterRow },
-  ];
+/** Every row, in order; the stack leaves out the empty ones. */
+const rowsOf = ({
+  continuing,
+  recent,
+  shows,
+  films,
+}: {
+  readonly continuing: readonly Entry[];
+  readonly recent: readonly Entry[];
+  readonly shows: readonly Entry[];
+  readonly films: readonly Entry[];
+}): readonly StackRow[] => [
+  { id: homeRowIds.resume, name: "Continue Watching", entries: continuing, preset: stillRow },
+  { id: homeRowIds.recent, name: "Recently Added", entries: recent, preset: posterRow },
+  { id: homeRowIds.shows, name: "Shows", entries: shows, preset: posterRow },
+  { id: homeRowIds.films, name: "Movies", entries: films, preset: posterRow },
+];
 
-  return rows.flatMap((row) => {
-    if (row.entries.length === 0) {
-      return [];
-    }
-
-    const returning = row.entries.findIndex(
-      (entry) => shelfCardKey(row.id, entry.id) === returnKey
-    );
-
-    return [{ ...row, startIndex: Math.max(0, returning) }];
-  });
-};
-
-const heroBarKey = "a-hero-bar";
+export const heroBarKey = "a-hero-bar";
 const heroFilmPrefix = "a-hero-";
 
-const heroFilmKey = (index: number): string => `${heroFilmPrefix}${index}`;
+export const heroFilmKey = (index: number): string => `${heroFilmPrefix}${index}`;
 
-/** Typed as a string by norigin, but null while nothing has focus. */
-type FocusKey = string | null;
-
-const isHeroFilmKey = (key: FocusKey): key is string =>
+const isHeroFilmKey = (key: string | null): key is string =>
   key?.startsWith(heroFilmPrefix) === true && key !== heroBarKey;
 
 /** Where focus is on Home, as the d-pad guard reads it. */
-interface HomePlace {
+export interface HomePlace {
+  /** Nothing in the rows is lit: the stage holds its film, or, with none, the rows wait below. */
   readonly holding: boolean;
-  /** The segment of the film on stage; null with one film, which has no bar. */
+  /** The segment of the film on stage; null with one film or none, which have no bar. */
   readonly bar: string | null;
   readonly filmCount: number;
-  /** The first row's own key, or null with no rows. */
+  /** The id of the first row with cards, or null with none. */
   readonly firstRow: string | null;
-  readonly firstRowCards: ReadonlySet<string>;
 }
 
-/** What a press reaches: the keys to try in turn, `stay`, or null to leave it to the spatial search. */
-type HomeMove = readonly string[] | "stay" | null;
+const rowKeys = ({ firstRow }: HomePlace): string[] =>
+  firstRow === null ? [] : [shelfRowKey(firstRow)];
 
-const downToRows = ({ firstRow }: HomePlace): HomeMove => (firstRow === null ? null : [firstRow]);
+const downToRows = (place: HomePlace): Move => {
+  const keys = rowKeys(place);
+
+  return keys.length === 0 ? null : keys;
+};
 
 /** Play and Details are the stage's whole line, read top to bottom: the actions, the bar, the rows. */
-const actionMove = (direction: Direction, key: string, place: HomePlace): HomeMove => {
+const actionMove = (direction: Direction, key: string, place: HomePlace): Move => {
   // Up reaches what stands above them: the search mark over Play, Shows over Details.
   if (direction === "up") {
     return [destinationKey(key === playKey ? "search" : "shows")];
@@ -129,7 +117,7 @@ const actionMove = (direction: Direction, key: string, place: HomePlace): HomeMo
 };
 
 /** The bar ends at its first and last film; it never runs on into the crane or the cog. */
-const segmentMove = (direction: Direction, at: number, place: HomePlace): HomeMove => {
+const segmentMove = (direction: Direction, at: number, place: HomePlace): Move => {
   if (direction === "up") {
     return [playKey];
   }
@@ -143,7 +131,8 @@ const segmentMove = (direction: Direction, at: number, place: HomePlace): HomeMo
   return at === end ? "stay" : null;
 };
 
-const homeMove = (direction: Direction, key: FocusKey, place: HomePlace): HomeMove => {
+/** The moves the spatial search would get wrong on Home. */
+export const homeMove: MoveRule<HomePlace> = (direction, key, place) => {
   if (key === null) {
     return null;
   }
@@ -153,41 +142,28 @@ const homeMove = (direction: Direction, key: FocusKey, place: HomePlace): HomeMo
   }
 
   // The crane and the cog sit over the rows' first and last cards, but down from the top line
-  // reaches the stage's Play while it shows.
+  // reaches the stage's Play while it shows, and the first row when no film holds the stage.
   if (key === destinationKey("home") || key === settingsKey) {
-    return direction === "down" && place.holding ? [playKey] : null;
+    return direction === "down" && place.holding ? [playKey, ...rowKeys(place)] : null;
   }
 
   if (isHeroFilmKey(key)) {
     return segmentMove(direction, Number(key.slice(heroFilmPrefix.length)), place);
   }
 
-  if (direction !== "up" || !place.firstRowCards.has(key)) {
+  if (direction !== "up" || place.firstRow === null || shelfRowOfCard(key) !== place.firstRow) {
     return null;
   }
 
   return place.bar === null ? [playKey] : [place.bar, playKey];
 };
 
-/** Takes the moves the spatial search would get wrong on Home. */
-const useHomeGuard = (place: HomePlace): void => {
-  useNavigationGuard((direction) => {
-    const key: FocusKey = getCurrentFocusKey();
-    const move = homeMove(direction, key, place);
-
-    if (move === null) {
-      return false;
-    }
-
-    return move === "stay" || focusFirst(...move);
-  });
-};
-
 interface Hold {
   readonly current: number;
   readonly since: number;
   readonly auto: boolean;
-  readonly focusable: boolean;
+  /** The stage holds its film: Play, Details and the bar take focus. */
+  readonly holding: boolean;
   readonly onChoose: (index: number) => void;
 }
 
@@ -212,11 +188,11 @@ const HeroSegment = ({
   readonly index: number;
   readonly hold: Hold;
 }) => {
-  const { current, since, auto, focusable, onChoose } = hold;
+  const { current, since, auto, holding, onChoose } = hold;
 
   const { ref } = useFocusable<object, HTMLButtonElement>({
     focusKey: heroFilmKey(index),
-    focusable,
+    focusable: holding,
     onFocus: () => {
       onChoose(index);
     },
@@ -229,7 +205,7 @@ const HeroSegment = ({
       data-af="segment"
       aria-label={film.title}
       aria-current={index === current ? "true" : undefined}
-      tabIndex={focusable ? undefined : -1}
+      tabIndex={holding ? undefined : -1}
       onClick={() => {
         onChoose(index);
         focusFirst(playKey);
@@ -252,7 +228,7 @@ const HeroSegment = ({
 const HeroBar = ({ films, hold }: { readonly films: readonly Entry[]; readonly hold: Hold }) => {
   const { ref, focusKey } = useFocusable<object, HTMLDivElement>({
     focusKey: heroBarKey,
-    focusable: hold.focusable,
+    focusable: hold.holding,
     trackChildren: true,
     // Entering the bar always lands on the film on stage, not on the segment last visited.
     saveLastFocusedChild: false,
@@ -293,7 +269,7 @@ const StageBlock = ({
   readonly onPlay: () => void;
   readonly onDetails: () => void;
 }) => {
-  const holding = hold.focusable;
+  const { holding } = hold;
 
   return (
     <section
@@ -370,53 +346,38 @@ export const Home = () => {
   const films = useQuery(filmsQuery(ctx)).data ?? none;
 
   const rows = useMemo(
-    () => rowsOf(continuing, recent, shows, films, returnKey),
-    [continuing, recent, shows, films, returnKey]
+    () => rowsOf({ continuing, recent, shows, films }),
+    [continuing, recent, shows, films]
   );
 
   const heroIds = useMemo(() => heroFilms.map(({ id }) => id), [heroFilms]);
 
-  const [lit, setLit] = useState<{ readonly entry: Entry; readonly row: number } | null>(null);
+  const [lit, setLit] = useState<{ readonly entry: Entry; readonly row: string } | null>(null);
   const holding = lit === null;
   const cycle = useHeroCycle(heroIds, holding);
-  // With no film pictured for the stage, the library's first film takes it alone.
+  // With no film pictured for the stage, the library's first film takes it alone; with no film at
+  // all, the rows hold the screen by themselves.
   const featured = heroFilms[cycle.index] ?? films[0];
-  const shown = lit?.entry ?? featured;
+  const art = (lit?.entry ?? featured)?.backdrop ?? null;
   const bar = heroFilms.length > 1 ? heroFilmKey(cycle.index) : null;
 
-  const [firstRow] = rows;
-
-  const firstRowCards = useMemo(
-    () =>
-      new Set(
-        firstRow === undefined || !("entries" in firstRow)
-          ? []
-          : firstRow.entries.map((entry) => shelfCardKey(firstRow.id, entry.id))
-      ),
-    [firstRow]
-  );
-
-  useHomeGuard({
+  useMoveGuard(homeMove, {
     holding,
     bar,
     filmCount: heroFilms.length,
-    firstRow: firstRow === undefined ? null : shelfRowKey(firstRow.id),
-    firstRowCards,
+    firstRow: rows.find(hasCards)?.id ?? null,
   });
 
   // When the next film takes the stage while the owner is on the bar, focus moves along with it.
   useEffect(() => {
-    if (bar !== null && isHeroFilmKey(getCurrentFocusKey())) {
+    if (bar !== null && isHeroFilmKey(currentFocusKey())) {
       focusFirst(bar);
     }
   }, [bar]);
 
-  const onFocusEntry = useCallback(
-    (entry: Entry, rowId: string) => {
-      setLit({ entry, row: rows.findIndex((row) => row.id === rowId) });
-    },
-    [rows]
-  );
+  const onFocusEntry = useCallback((entry: Entry, row: string) => {
+    setLit({ entry, row });
+  }, []);
 
   const onPressEntry = useCallback(
     (entry: Entry) => {
@@ -425,15 +386,11 @@ export const Home = () => {
     [openTitle]
   );
 
-  if (shown === undefined || featured === undefined) {
-    return null;
-  }
-
   const hold: Hold = {
     current: cycle.index,
     since: cycle.since,
     auto: cycle.auto,
-    focusable: holding,
+    holding,
     onChoose: (index) => {
       setLit(null);
       cycle.select(index);
@@ -442,33 +399,35 @@ export const Home = () => {
 
   return (
     <main aria-label="Library" className="absolute inset-0">
-      <Backdrop url={shown.backdrop === null ? null : backdropUrl(server, shown.backdrop)} />
+      <Backdrop url={art === null ? null : backdropUrl(server, art)} />
       <InkField deep={!holding} />
-      <StageBlock
-        shown={shown}
-        featured={featured}
-        heroFilms={heroFilms}
-        hold={hold}
-        server={server}
-        onFocusStage={() => {
-          setLit(null);
-        }}
-        onPlay={() => {
-          // A press in the instant the film changed was meant for the film that just left.
-          if (!cycle.settled()) {
-            return;
-          }
+      {featured === undefined ? null : (
+        <StageBlock
+          shown={lit?.entry ?? featured}
+          featured={featured}
+          heroFilms={heroFilms}
+          hold={hold}
+          server={server}
+          onFocusStage={() => {
+            setLit(null);
+          }}
+          onPlay={() => {
+            // A press in the instant the film changed was meant for the film that just left.
+            if (!cycle.settled()) {
+              return;
+            }
 
-          void navigate({
-            to: "/screening/$id",
-            params: { id: featured.id },
-            search: { start: featured.positionTicks, after: "title" },
-          });
-        }}
-        onDetails={() => {
-          openTitle(featured);
-        }}
-      />
+            void navigate({
+              to: "/screening/$id",
+              params: { id: featured.id },
+              search: { start: featured.positionTicks, after: "title" },
+            });
+          }}
+          onDetails={() => {
+            openTitle(featured);
+          }}
+        />
+      )}
       <div
         aria-hidden="true"
         className={`text-paper-dim absolute bottom-[calc(var(--spacing-safe-y)/2)] left-1/2 -translate-x-1/2 transition-opacity duration-500 ${
@@ -487,7 +446,8 @@ export const Home = () => {
         <div className="pl-safe-x absolute inset-x-0 top-0">
           <RowStack
             rows={rows}
-            active={lit?.row ?? -1}
+            activeRow={lit?.row ?? null}
+            openAt={returnKey}
             layout={homeLayout}
             server={server}
             onFocusEntry={onFocusEntry}

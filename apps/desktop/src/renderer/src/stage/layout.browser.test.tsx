@@ -79,6 +79,8 @@ describe("the stage layout", () => {
     const { router } = await renderStage({
       at: `/next/title/${filmId}?from=shows`,
       seed: (queryClient, ctx) => {
+        // Back lands on Shows, which reads the same rows Home does.
+        seedHome(queryClient, ctx);
         queryClient.setQueryData(rawItemQuery(ctx, filmId).queryKey, {
           Id: filmId,
           Name: "Film 1",
@@ -87,7 +89,7 @@ describe("the stage layout", () => {
       },
     });
 
-    await expect.element(page.getByRole("heading", { name: "Film" })).toBeVisible();
+    await expect.element(page.getByRole("heading", { name: "Film 1" })).toBeVisible();
     await expect
       .element(page.getByRole("button", { name: "Shows" }))
       .toHaveAttribute("aria-current", "page");
