@@ -2,6 +2,8 @@
 
 A TV-first, gamepad-first Jellyfin player. mpv plays every file as it is, HDR reaches the TV, and compressed audio reaches the receiver untouched. A harness proves both without an HDR TV or an AV receiver.
 
+The main target is Steam Game Mode on Bazzite. KDE Plasma on Wayland stays supported, and it is the dev platform.
+
 **Read `docs/PRD.md` before deciding scope, product behaviour, a fidelity rule, an acceptance criterion, or a harness requirement.** It is the source of truth; when this file, a brief, or an agent report disagrees with it, the PRD wins.
 
 ## Where things are written down
@@ -102,6 +104,7 @@ harakiri has its own live mode, and it replaces the skill's boot, inject and cle
 - A recipe change on a running guest recreates it without the exec's down trap, so `mise run vm:down` stops it.
 - A signal during `guest.sh up`, or the `up` that `exec` runs first, waits until the current step finishes.
 - The guest is a reproducibility boundary, not a sandbox: it mounts the repo read-write and can reach every TCP service on the host's 127.0.0.1.
+- `mise run htpc:check` is the opt-in last step, on the HTPC in Steam Game Mode. It runs only with `HARAKIRI_HTPC=1` in `.env`, and is not part of `check`, CI or any hook. It walks the owner through what only the TV, the receiver and Steam can show, reads the AppImage's run log as evidence, and writes a dated result under the gitignored `.cache/htpc/`.
 - After each build wave, adversarial reviews (the `interrogate` skill) check UI design, architecture, and other agents' code with at least two reviewers on different models.
 - Report something as done only after observing it work: the test output, the built app, or the harness result.
 

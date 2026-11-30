@@ -10,7 +10,7 @@
 
 **A TV-first, gamepad-first Jellyfin player that just works.**
 
-[![Platform: Fedora · KDE · Wayland](https://img.shields.io/badge/platform-Fedora%20%C2%B7%20KDE%20%C2%B7%20Wayland-1a1312?style=flat-square&labelColor=0a0605)](#getting-started)
+[![Platform: Bazzite · Steam Game Mode · KDE Wayland](https://img.shields.io/badge/platform-Bazzite%20%C2%B7%20Steam%20Game%20Mode%20%C2%B7%20KDE%20Wayland-1a1312?style=flat-square&labelColor=0a0605)](#steam-game-mode)
 [![Jellyfin 10.11 · 12.4](https://img.shields.io/badge/jellyfin-10.11%20%C2%B7%2012.4-1a1312?style=flat-square&labelColor=0a0605)](https://jellyfin.org)
 [![mpv 0.42 · gpu-next · Vulkan](https://img.shields.io/badge/mpv-0.42%20%C2%B7%20gpu--next%20%C2%B7%20Vulkan-1a1312?style=flat-square&labelColor=0a0605)](https://mpv.io)
 [![Status: alpha](https://img.shields.io/badge/status-alpha-9b0f1b?style=flat-square&labelColor=0a0605)](#install-the-appimage)
@@ -52,7 +52,27 @@ chmod +x harakiri-x86_64.AppImage
 ./harakiri-x86_64.AppImage
 ```
 
+### Steam Game Mode
+
+Steam Game Mode on Bazzite is harakiri's main target. KDE Plasma on Wayland works too. These steps take a fresh install to a film on the couch.
+
+1. In Desktop Mode, download `harakiri-x86_64.AppImage` from the latest release and make it executable, as above.
+2. Open Steam, then start harakiri and sign in to your server. harakiri has to be signed in to offer the next step.
+3. Choose "Add to Steam". The library offers it once, on a card headed "Play harakiri from Steam", and Settings offers it until harakiri is added. It adds a shortcut with harakiri's artwork. The shortcut runs a small launcher script that clears Steam's overlay `LD_PRELOAD`, which would crash the UI's GPU process. If Steam does not list harakiri in time, harakiri says so: open Steam and try again.
+4. Switch to Game Mode and start harakiri from your Steam library.
+5. If harakiri asks you to sign in, sign in with the gamepad. Game Mode has no keyring, so harakiri keeps the sign-in in a file only your user can read. Settings then says "Signed in on this device without a keyring". You sign in once: later launches open on the library.
+6. For HDR at the TV, turn on HDR in Steam's display settings. With it off, the player says "The display takes SDR only" and tone-maps HDR films to SDR.
+
+harakiri updates itself. It downloads a new release while nothing plays, and Settings offers "Restart to update". At each start it points the launcher script at the current AppImage, so the Steam shortcut keeps working.
+
+Two more steps may help. Neither is verified yet.
+
+- If a 4K film shows "Scaled down to 1920×1080 by the output", Steam is giving harakiri a 1080p display. Try harakiri's Properties in Steam → Game Resolution: Native.
+- If the TV stays at 60 Hz, 24p films judder. 120 Hz divides evenly by 24. Try putting `CUSTOM_REFRESH_RATES=60,120` in `~/.config/environment.d/10-gamescope-session.conf` and restarting Game Mode. Then, in Quick Access → Performance for harakiri, set Refresh Rate to 120 and turn Frame Limit off. Check the TV's own signal info, not Steam's label.
+
 ### Build from source
+
+This is the developer setup. To play films, install the AppImage: it needs none of the tools below.
 
 You need [mise](https://mise.jdx.dev), which pins bun, node, hk and the HDR tools, and these Fedora packages outside mise:
 
@@ -62,7 +82,7 @@ You need [mise](https://mise.jdx.dev), which pins bun, node, hk and the HDR tool
 - The libraries Playwright's Chromium links, for the browser tests: `nss`, `atk`, `at-spi2-atk`, `alsa-lib`, `cups-libs`, `pango`, `libXcomposite`, `libXdamage`, `libXrandr`, `mesa-libgbm`, `libxkbcommon`. A Fedora desktop has them all.
 - A read-write `/dev/kvm` (join the `kvm` group), for the microVM guest that runs e2e and the platform tests. Its first run downloads smolvm, a Fedora image and about 2 GB of packages into `.cache/vm`.
 
-`setup` also builds harakiri's mpv in podman. The first build takes minutes and pulls about 2 GB of images; the bundle it leaves in `.cache/mpv` is about 67 MB.
+`setup` ends with `mise run doctor`, which checks the harness tools above, so it needs them installed. `setup` also builds harakiri's mpv in podman. The first build takes minutes and pulls about 2 GB of images; the bundle it leaves in `.cache/mpv` is about 67 MB.
 
 ```sh
 mise trust && mise run setup   # deps, Chromium for the browser tests, git hooks, harakiri's mpv, and a check of the media stack
@@ -79,6 +99,7 @@ mise run package               # the same AppImage a release ships, into apps/de
 | `mise run e2e`          | Builds the app and drives it with Playwright inside a nested, invisible KWin, mostly in the dev/vm guest.                  |
 | `mise run doctor`       | Checks the harness tools: ffmpeg, the headless compositors, podman, dovi_tool, hdr10plus_tool and a read-write `/dev/kvm`. |
 | `mise run test:fate`    | Proves DTS-HD MA, DTS:X and TrueHD Atmos passthrough on FFmpeg's FATE samples.                                             |
+| `mise run htpc:check`   | On the HTPC only (`HARAKIRI_HTPC=1`): walks you through the checks that need the TV and receiver, reading the run log.     |
 | `mise tasks`            | Lists the rest.                                                                                                            |
 
 > [!TIP]

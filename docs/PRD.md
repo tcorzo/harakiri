@@ -25,6 +25,22 @@ One owner, on the couch, with a gamepad. The TV is a 4K HDR set across the room.
 
 The owner wants a sort of Tidal for films: a premium, theatrical library in which fidelity is visible and trusted. The two failure modes the owner named are a busy or gamer-like interface and fidelity information that reads like a codec spec sheet.
 
+## Where it runs
+
+The main target is Steam Game Mode on Bazzite. The HTPC boots into gamescope, and harakiri is one of Steam's shortcuts. KDE Plasma on Wayland (Fedora 44 or newer) stays supported, and it is the dev platform.
+
+- **Add to Steam.** Where Steam is installed, the library offers "Add to Steam" once, and Settings offers it until harakiri is added. The add needs Steam running and no Steam restart. The shortcut gets harakiri's artwork and runs a launcher script. The script clears Steam's overlay `LD_PRELOAD`, which crashes Chromium's GPU process and leaves the UI software-rendered. At each start harakiri points the script at the current AppImage, so the shortcut survives updates.
+- **Sign-in.** Game Mode has no keyring, so the token goes to a file (see "First-boot onboarding").
+- **HDR.** The colorspace hint follows how the compositor takes HDR (see "Fidelity rules"). The TV gets HDR only with Steam's HDR setting on.
+
+Acceptance, in Game Mode:
+
+- harakiri launches from its Steam shortcut, and its UI is GPU-rendered.
+- The owner signs in once. Later launches open on the library.
+- With Steam's HDR on, an HDR10 film reaches the TV as HDR10.
+- A bitstreamed track reaches the receiver as a bitstream.
+- Every downgrade shows its reason.
+
 ## Product principles
 
 1. Play the file as it is. Never transcode silently. When the server transcodes, say so with the reasons.
@@ -54,7 +70,7 @@ The census of 1,602 files (1,592 probed, `docs/research/07-media-census.md`) set
 
 ## MVP scope
 
-The MVP is done when all three features below meet their acceptance criteria on Fedora 44 with KDE Plasma on Wayland.
+The MVP is done when all three features below meet their acceptance criteria in Steam Game Mode on Bazzite and on KDE Plasma on Wayland.
 
 ### First-boot onboarding
 
@@ -106,7 +122,7 @@ Acceptance:
 
 ## Fidelity rules
 
-- **Picture.** mpv runs with `vo=gpu-next`, Vulkan, and `target-colorspace-hint`. Dolby Vision is delivered to the display as HDR10: libplacebo applies the RPU, and mpv outputs PQ. A native Dolby Vision signal over HDMI is out of scope. HDR10+ dynamic metadata is applied by libplacebo. KDE does not advertise HLG, so HLG would reach the compositor as PQ (the library has none).
+- **Picture.** mpv runs with `vo=gpu-next`, Vulkan, and `target-colorspace-hint`. The hint is `yes` where the compositor takes HDR from the swapchain's formats (gamescope), and `auto` where it takes HDR through colour management (KDE). Dolby Vision is delivered to the display as HDR10: libplacebo applies the RPU, and mpv outputs PQ. A native Dolby Vision signal over HDMI is out of scope. HDR10+ dynamic metadata is applied by libplacebo. KDE does not advertise HLG, so HLG would reach the compositor as PQ (the library has none).
 - **Dolby Vision 7 enhancement layer.** harakiri's own mpv build (mpv 0.42.0, libplacebo 7.387.0) composes the full enhancement layer into the picture on `vo=gpu-next`, with Vulkan or OpenGL. The player reports what mpv shows: "Dolby Vision with its enhancement layer mapped to HDR10" once the layer reaches the picture. If mpv drops it (the legacy OpenGL renderer, or a failed setup), the note names the "Dolby Vision base layer" and the downgrade is "enhancement layer dropped". The 21 files are degraded only then.
 - **Sound.** mpv bitstreams AC3, E-AC3 (including Atmos), TrueHD (including Atmos), DTS, DTS-HD MA, and DTS:X with `--audio-spdif=ac3,eac3,dts-hd,truehd`. Atmos and DTS:X live inside the bitstream, so a byte-identical bitstream carries them. Each play bitstreams only the codecs the default PipeWire sink lists as IEC 61937 formats.
 - **Reliable playback over best quality.** Every play aims for its best signal and steps down when the output path cannot carry it, so something always plays. `packages/fidelity` decides each step, and the player applies it to mpv while playing. Each step is a downgrade with a reason and a sentence the UI can show.
@@ -152,6 +168,10 @@ End-to-end tests drive the built Electron app with Playwright under a nested hea
 - the play handoff, with assertions on mpv's real state over IPC (file loaded, position advancing, pause, seek, track changes, stop);
 - progress and resume round-tripping through the server;
 - the input guard, so a gamepad press in player mode never reaches the renderer.
+
+The platform tier (`*.platform.test.ts`, `mise run test:platform`) runs in the same guest, a Fedora 44 with KWin virtual, lavapipe, PipeWire with a fake S/PDIF sink and a uinput pad. It proves what needs a real system but no TV: harakiri's mpv runs on the guest's own libraries, mpv reads the pad, PipeWire lists the fake sink's bitstream codecs, the Dolby Vision 7 layer composes, and the Steam launcher script drops `LD_PRELOAD`.
+
+The last step is opt-in and runs on the HTPC: `mise run htpc:check`, from a clone, with `HARAKIRI_HTPC=1` in `.env`. It walks the owner through what only the TV, the receiver and Steam can show, such as HDR at the TV, the receiver's codec, Add to Steam, and the GPU-rendered UI. It reads the AppImage's run log as evidence and writes a dated result under `.cache/htpc/`. It is not part of `check`, CI or any hook.
 
 Everything committed runs and validates from a fresh clone on any machine: no NAS, no seeded server, no service the suite does not start itself. Test media is generated (`mise run media:gen`, plus FFmpeg's public FATE samples for the formats no encoder makes), and tests that need a real server are opt-in tiers that fail loudly when it is missing. Validating against the owner's real library stays supported as an opt-in path configured in the gitignored `.env`, and its results never become committed assertions.
 
