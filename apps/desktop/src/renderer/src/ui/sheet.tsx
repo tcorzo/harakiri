@@ -133,8 +133,8 @@ const Dim = ({ ref }: { readonly ref: RefObject<HTMLDivElement | null> }) => (
 );
 
 /**
- * A raised panel from the right over a dimmed house, headed with the boxed section head; settings,
- * the exit sheet and the old library ask with it. Its owner focuses a row once it mounts. Its rows
+ * A raised panel from the right over a dimmed house, headed with the boxed section head; the exit
+ * sheet asks with it. Its owner focuses a row once it mounts. Its rows
  * are `SheetAction`s, so it can exit before it closes.
  */
 export const Sheet = ({ title, focusKey, onClose, children }: SheetProps) => {

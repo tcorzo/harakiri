@@ -1,10 +1,8 @@
 import { useEffect } from "react";
 
-import type { TrackOption } from "../screens/tracks";
 import { focusFirst } from "../ui/focus";
 import { SheetLine, StageSheet } from "../ui/sheet";
-
-export type { TrackOption } from "../screens/tracks";
+import type { TrackOption } from "./tracks";
 
 const trackKey = (position: number): string => `track-${position}`;
 

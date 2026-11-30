@@ -14,20 +14,26 @@ import type { Destination } from "./destinations";
  *   top line forgets the one you switch to, so it opens fresh.
  * - a title page, for anything (a screening, Settings). Opening a title from a destination
  *   forgets it, so it opens fresh.
+ *
+ * It also keeps the film on Home's carousel, by id, so coming back resumes the same film even after
+ * the shuffled featured list was refetched in another order.
  */
 interface Returns {
   readonly to: Partial<Record<Destination, string>>;
   readonly titles: Partial<Record<ItemId, string>>;
+  readonly hero: string | null;
   readonly leave: (from: Destination, focusKey: string) => void;
   readonly forget: (destination: Destination) => void;
   readonly leaveTitle: (id: ItemId, focusKey: string) => void;
   readonly forgetTitle: (id: ItemId) => void;
+  readonly setHero: (id: string | null) => void;
 }
 
 export const useReturns = create<Returns>()((set) => ({
   // The app opens on Home with Play focused.
   to: { home: playKey },
   titles: {},
+  hero: null,
   leave: (from, focusKey) => {
     set(({ to }) => ({ to: { ...to, [from]: focusKey } }));
   },
@@ -39,6 +45,9 @@ export const useReturns = create<Returns>()((set) => ({
   },
   forgetTitle: (id) => {
     set(({ titles }) => ({ titles: omit(titles, [id]) }));
+  },
+  setHero: (hero) => {
+    set({ hero });
   },
 }));
 

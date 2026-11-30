@@ -2,14 +2,13 @@ import { reportSessionEnded } from "@harakiri/jellyfin/generated";
 import type { QueryClient } from "@tanstack/react-query";
 import { noop } from "es-toolkit";
 
-import { useLit } from "../library/lit";
-import { seriesPlace } from "../title/series-place";
+import { useReturns } from "../stage/returns";
 import { sessionQuery, signedIn } from "./session";
 
 /**
  * Signs out on this device: the session, every cached answer, and everything the screens remember
- * about the old server (the lit entry, the place in the rows, the hero, series places), so the next
- * server never opens on the last one's state. The device id stays.
+ * about the old server (every Return, the film on Home's carousel), so the next server never opens
+ * on the last one's state. The device id stays.
  *
  * With `revoke`, the server is asked to revoke the token first; a dead or unreachable server must
  * not keep the owner signed in, so that is best effort. A token the server already refused (401)
@@ -29,8 +28,7 @@ export const forgetSession = async (
   }
 
   await window.harakiri.session.clear();
-  useLit.getState().forget();
-  seriesPlace.clear();
+  useReturns.setState(useReturns.getInitialState(), true);
   queryClient.clear();
   queryClient.setQueryData(sessionQuery.queryKey, null);
 };

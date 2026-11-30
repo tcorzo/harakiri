@@ -1,18 +1,22 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { cardName, escapeRegExp, expect, expectFocus } from "./harakiri";
+import { cardName, expect, expectFocus } from "./harakiri";
 import type { FocusedControl } from "./harakiri";
-import { ITEMS, minutesLeft, spokenTitle } from "./jellyfin";
+import { ITEMS, spokenTitle } from "./jellyfin";
 import type { Jellyfin, PickedItem, ShownItem } from "./jellyfin";
 
-export const heroPlay = /^(?<verb>Play|Resume) (?<title>.+)$/u;
+/** Home's Play, named by the film on its stage. Home never resumes: its Play starts where the film stands. */
+export const heroPlay = /^Play (?<title>.+)$/u;
+
+/** The section around Home's Play, Details and hero bar while the stage holds its film. */
+export const stageSection = "Tonight's screening";
 
 export const main = (page: Page, name: string) => page.getByRole("main", { name, exact: true });
 
 /**
- * Waits for the library, its rows, and focus on tonight's Play, as every launch with a session
- * lands. The rows arrive after the hero (one suspense boundary for all of them), and a Down pressed
- * before they mount has nowhere to go.
+ * Waits for Home, its rows, and focus on the stage's Play, as every launch with a session lands.
+ * The rows arrive after the stage (each row is its own query), and a Down pressed before they mount
+ * has nowhere to go.
  */
 export const openLibrary = async (page: Page): Promise<FocusedControl> => {
   await expect(main(page, "Library")).toBeVisible({ timeout: 20_000 });
@@ -21,12 +25,28 @@ export const openLibrary = async (page: Page): Promise<FocusedControl> => {
   ).toBeVisible({ timeout: 20_000 });
   const focus = await expectFocus(page, heroPlay, 10_000);
   expect(focus.route).toBe("/library");
+  expect(focus.section).toBe(stageSection);
 
   return focus;
 };
 
 /**
- * An SDR item of 6 to 20 minutes with a resume point played just now leads Continue Watching, so a
+ * From Home's Play, along the top line to its cog and into Settings: Up reaches the search mark over
+ * Play, and the cog closes the line on the right, past Shows.
+ */
+export const openSettings = async (page: Page): Promise<void> => {
+  await page.keyboard.press("ArrowUp");
+  await expectFocus(page, "Search");
+  await page.keyboard.press("ArrowRight");
+  await expectFocus(page, "Shows");
+  await page.keyboard.press("ArrowRight");
+  await expectFocus(page, "Settings");
+  await page.keyboard.press("Enter");
+  await expect(main(page, "Settings")).toBeVisible();
+};
+
+/**
+ * An SDR film of 6 to 20 minutes with a resume point played just now leads Continue Watching, so a
  * test knows the first card without depending on what the owner last watched. Its user data is
  * put back at teardown.
  */
@@ -35,7 +55,7 @@ export const leadContinueWatching = async (
   preserveUserData: (id: PickedItem["id"]) => Promise<void>,
   seconds = 120
 ): Promise<{ item: PickedItem; shown: ShownItem }> => {
-  const item = await jellyfin.pickItem(ITEMS.sdrH264Short);
+  const item = await jellyfin.pickItem(ITEMS.sdrH264ShortFilm);
   await preserveUserData(item.id);
   await jellyfin.seedResume(item.id, seconds);
   const [leading] = await jellyfin.resumeIds();
@@ -44,11 +64,11 @@ export const leadContinueWatching = async (
   return { item, shown: await jellyfin.item(item.id) };
 };
 
-/** A segment of the hero bar: named by its film, unlike the actions above it. */
-export const filmSegment = /^(?!Play |Resume |Details for ).+$/u;
+/** A segment of the hero bar: named by its film alone, unlike the actions above it. */
+export const filmSegment = /^(?!Play |Details for ).+$/u;
 
 /**
- * From the hero's actions, one `move` down lands on the film on stage in the hero bar, still in
+ * From the stage's actions, one `move` down lands on the film on stage in the hero bar, still in
  * tonight's screening; the rows are the move after it.
  */
 export const toFilmBar = async (
@@ -59,12 +79,12 @@ export const toFilmBar = async (
 ): Promise<FocusedControl> => {
   await move();
   const focus = await expectFocus(page, filmSegment);
-  expect(focus.section).toBe("Tonight's screening");
+  expect(focus.section).toBe(stageSection);
 
   return focus;
 };
 
-/** From the library: Down through the hero bar to the first Continue Watching card, then Enter, landing on Resume. */
+/** From Home: Down through the hero bar to the first Continue Watching card, then Enter, landing on the film page's Resume. */
 export const openFirstResumed = async (page: Page, shown: ShownItem): Promise<void> => {
   await openLibrary(page);
   await toFilmBar(page);
@@ -77,15 +97,15 @@ export const openFirstResumed = async (page: Page, shown: ShownItem): Promise<vo
 };
 
 /**
- * A card shows how far its item was watched: the rule along the picture's foot is as long as the
- * server's resume point says, and only an episode card prints the time left; a film card prints
- * nothing at all.
+ * A film's still shows how far it was watched by its rule alone: the rule along the picture's foot
+ * is as long as the server's resume point says, and the card prints no text at all (no minutes
+ * left, no name: the stage above names the focused card).
  */
 export const expectResumeShown = async (card: Locator, shown: ShownItem): Promise<void> => {
-  const left = minutesLeft(shown);
-  expect(left).not.toBeNull();
+  expect(shown.Type).toBe("Movie");
 
   const played = (shown.UserData?.PlayedPercentage ?? 0) / 100;
+  expect(played).toBeGreaterThan(0);
   const rule = card.locator('[style*="scaleX"]');
   await expect(rule).toHaveCount(1);
 
@@ -94,8 +114,5 @@ export const expectResumeShown = async (card: Locator, shown: ShownItem): Promis
   );
 
   expect(scale).toBeCloseTo(played, 3);
-
-  await expect(card).toHaveText(
-    shown.Type === "Episode" ? new RegExp(`${escapeRegExp(String(left))} min left`, "u") : /^$/u
-  );
+  await expect(card).toHaveText(/^$/u);
 };

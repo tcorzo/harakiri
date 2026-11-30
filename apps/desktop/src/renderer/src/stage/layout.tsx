@@ -10,7 +10,6 @@ import { Suspense, useCallback, useEffect, useEffectEvent, useRef, useState } fr
 import { match } from "ts-pattern";
 
 import { useActionHandler } from "../input/handlers";
-import { ExitSheet } from "../library/exit-sheet";
 import { shelfCardKey, shelfRowKey } from "../shelf/keys";
 import { focusFirst } from "../ui/focus";
 import { useFocusLit } from "../ui/focus-lit";
@@ -19,6 +18,7 @@ import type { BackPlace } from "./back";
 import { useStagePlace } from "./current";
 import { destinationKey, destinationPath, peopleRowId, titleRoute } from "./destinations";
 import type { Destination } from "./destinations";
+import { ExitSheet } from "./exit-sheet";
 import { useGoTo } from "./navigate";
 import { focusWhenMounted, useReturns } from "./returns";
 import { TopLine } from "./top-line";

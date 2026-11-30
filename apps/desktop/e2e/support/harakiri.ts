@@ -240,7 +240,7 @@ export { expect } from "@playwright/test";
 export const escapeRegExp = (text: string): string =>
   text.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 
-/** A card's accessible name: the spoken title, then optionally "seen". */
+/** A card's accessible name: the spoken title, then optionally ", seen" and ", started". */
 export const cardName = (title: string): RegExp =>
   new RegExp(`^${escapeRegExp(title)}(?:, |$)`, "u");
 
@@ -252,7 +252,10 @@ export interface FocusedControl {
   /** The product of every ancestor's computed opacity; 0 when any is hidden. */
   readonly opacity: number;
   readonly route: string;
-  /** The labelled section around it: a programme row, "Tonight's screening", or null. */
+  /**
+   * The labelled section around it: a row by its name, Home's stage ("Tonight's screening", while
+   * it holds its film), a series page's "Episodes", or null (the top line, a film page's actions).
+   */
   readonly section: string | null;
 }
 
