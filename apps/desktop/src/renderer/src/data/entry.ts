@@ -47,6 +47,8 @@ export interface Entry {
   readonly id: ItemId;
   readonly kind: EntryKind;
   readonly title: string;
+  /** What the title files under: the server's sort name, which drops a leading "The" and the like. */
+  readonly sortName: string;
   /** The title in its own language (an anime's Japanese name, say); null where it is the title. */
   readonly originalTitle: string | null;
   readonly year: number | null;
@@ -142,6 +144,7 @@ export const toEntry = (item: BaseItemDto): Entry => {
     id,
     kind,
     title: item.Name ?? "Untitled",
+    sortName: item.SortName ?? item.Name ?? "",
     originalTitle: originalTitleOf(item),
     year: item.ProductionYear ?? null,
     minutes: minutesOf(item.RunTimeTicks),
