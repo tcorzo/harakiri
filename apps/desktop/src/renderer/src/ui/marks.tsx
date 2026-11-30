@@ -8,9 +8,7 @@ import dolbyVision from "../assets/formats/dolby-vision.svg?inline";
 import dts from "../assets/formats/dts.svg?inline";
 import hdr10Plus from "../assets/formats/hdr10-plus.svg?inline";
 import hdr10 from "../assets/formats/hdr10.svg?inline";
-import type { FormatLogo, NoteFact, NotePart } from "../data/entry";
-
-type MarkedState = NonNullable<NoteFact["state"]>;
+import type { FormatLogo, MarkedState, NoteFact, NotePart } from "../data/entry";
 
 let cachedRem: number | undefined;
 

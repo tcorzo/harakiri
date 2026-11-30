@@ -399,14 +399,7 @@ export const Search = () => {
           />
         </div>
         <div data-dock="keys">
-          <Keyboard
-            layout="text"
-            value={text}
-            onChange={write}
-            onSubmit={submit}
-            submitLabel="Results"
-            focusKey={keyboardKey}
-          />
+          <Keyboard layout="text" value={text} onChange={write} focusKey={keyboardKey} />
         </div>
       </div>
     </main>

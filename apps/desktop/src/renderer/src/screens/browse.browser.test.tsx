@@ -90,6 +90,9 @@ const rest = async (ms: number): Promise<void> => {
   });
 };
 
+const box = (name: string): DOMRect =>
+  page.getByRole("button", { name, exact: true }).element().getBoundingClientRect();
+
 describe("Movies and Shows", () => {
   beforeEach(startSpatial);
   afterEach(stopSpatial);
@@ -141,7 +144,7 @@ describe("Movies and Shows", () => {
       // Right on a letter jumps to the first title filed under it.
       { from: letterKey("B"), press: ["right"], lands: allKey("B Film 0") },
       { from: letterKey("A"), press: ["right"], lands: allKey("A Film 0") },
-      // The rail steps one letter at a time: a lit letter grows over its neighbours.
+      // The rail steps one letter at a time: a lit letter opens and moves the ones under it.
       { from: letterKey("#"), press: ["down"], lands: letterKey("A") },
       { from: letterKey("A"), press: ["down"], lands: letterKey("B") },
       { from: letterKey("B"), press: ["up"], lands: letterKey("A") },
@@ -171,6 +174,30 @@ describe("Movies and Shows", () => {
     }
 
     expect(seen).toStrictEqual([letterKey("A"), letterKey("B"), letterKey("F"), letterKey("B")]);
+  });
+
+  it("opens the rail into a square round the lit letter, and the letters under it make room", async () => {
+    await renderStage({ at: destinationPath.movies, seed: seedFilms });
+
+    await expect.poll(() => focusFirst(letterKey("A"))).toBe(true);
+    await rest(600);
+
+    const above = box("Jump to #");
+    const lit = box("Jump to A");
+    const under = box("Jump to B");
+
+    // The column stays one stack: the square starts where the letter above ends, and B where it ends.
+    expect({
+      square: [lit.width, lit.height],
+      fromAbove: lit.top - above.bottom,
+      toUnder: under.top - lit.bottom,
+      aboveStaysALetter: above.height < lit.height,
+    }).toStrictEqual({
+      square: [lit.width, lit.width],
+      fromAbove: 0,
+      toUnder: 0,
+      aboveStaysALetter: true,
+    });
   });
 
   // Card 25 of 30 is on the page's fifth line, card 30 on its sixth: past the lines a grid opened

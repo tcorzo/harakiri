@@ -19,7 +19,7 @@ import { useActionHandler } from "../input/handlers";
 import { destinationPath } from "../stage/destinations";
 import { ListAction, QuietAction } from "../ui/actions";
 import { focusFirst } from "../ui/focus";
-import { EntryField, firstKey, Keyboard } from "../ui/keyboard";
+import { EntryField, Keyboard } from "../ui/keyboard";
 import { Notice, SectionTab } from "../ui/marks";
 import { initialOnboarding, minimumServer, onboarding, serverCandidates } from "./machine";
 import type {
@@ -261,10 +261,6 @@ const ServerStep = ({ state, send }: Flow) => {
     );
   };
 
-  useEffect(() => {
-    focusFirst(firstKey("address"));
-  }, []);
-
   const status = (): ReactNode => {
     if (state.step === "checking") {
       return <p className="text-body text-paper-dim">Checking {state.address.trim()}…</p>;
@@ -306,15 +302,18 @@ const ServerStep = ({ state, send }: Flow) => {
           </div>
           <Keyboard
             focusKey="address"
+            focusOnMount
             layout="address"
             value={address}
             onChange={(text) => {
               send({ type: "edit", text });
             }}
-            onSubmit={() => {
-              void check(address, { type: "submitAddress" });
+            submit={{
+              label: "Connect",
+              onPress: () => {
+                void check(address, { type: "submitAddress" });
+              },
             }}
-            submitLabel="Connect"
           />
         </div>
       </div>
@@ -396,43 +395,40 @@ const ChooseUser = ({
   );
 };
 
-const UsernameStep = ({ username, send }: { readonly username: string; readonly send: Send }) => {
-  useEffect(() => {
-    focusFirst(firstKey("username"));
-  }, []);
-
-  return (
-    <Frame step="Sign in" title="Your user name">
-      <Heading>Your user name</Heading>
-      <div className="flex max-w-[72rem] flex-col gap-8">
-        <EntryField
-          focusKey="username-field"
-          label="User name"
-          value={username}
-          masked={false}
-          onChange={(text) => {
-            send({ type: "edit", text });
-          }}
-          onSubmit={() => {
+const UsernameStep = ({ username, send }: { readonly username: string; readonly send: Send }) => (
+  <Frame step="Sign in" title="Your user name">
+    <Heading>Your user name</Heading>
+    <div className="flex max-w-[72rem] flex-col gap-8">
+      <EntryField
+        focusKey="username-field"
+        label="User name"
+        value={username}
+        masked={false}
+        onChange={(text) => {
+          send({ type: "edit", text });
+        }}
+        onSubmit={() => {
+          send({ type: "submitUsername" });
+        }}
+      />
+      <Keyboard
+        focusKey="username"
+        focusOnMount
+        layout="text"
+        value={username}
+        onChange={(text) => {
+          send({ type: "edit", text });
+        }}
+        submit={{
+          label: "Next",
+          onPress: () => {
             send({ type: "submitUsername" });
-          }}
-        />
-        <Keyboard
-          focusKey="username"
-          layout="text"
-          value={username}
-          onChange={(text) => {
-            send({ type: "edit", text });
-          }}
-          onSubmit={() => {
-            send({ type: "submitUsername" });
-          }}
-          submitLabel="Next"
-        />
-      </div>
-    </Frame>
-  );
-};
+          },
+        }}
+      />
+    </div>
+  </Frame>
+);
 
 const PasswordStep = ({
   flow,
@@ -442,9 +438,6 @@ const PasswordStep = ({
   readonly state: Extract<OnboardingState, { step: "password" | "authenticating" }>;
 }) => {
   const { send } = flow;
-  useEffect(() => {
-    focusFirst(firstKey("password"));
-  }, []);
 
   const status = (): ReactNode => {
     if (state.step === "authenticating") {
@@ -481,15 +474,18 @@ const PasswordStep = ({
         </div>
         <Keyboard
           focusKey="password"
+          focusOnMount
           layout="text"
           value={state.password}
           onChange={(text) => {
             send({ type: "edit", text });
           }}
-          onSubmit={() => {
-            send({ type: "submitPassword" });
+          submit={{
+            label: "Sign in",
+            onPress: () => {
+              send({ type: "submitPassword" });
+            },
           }}
-          submitLabel="Sign in"
         />
       </div>
       {state.step === "authenticating" ? <SignIn {...flow} state={state} /> : null}

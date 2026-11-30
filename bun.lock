@@ -33,6 +33,7 @@
         "es-toolkit": "catalog:",
         "react": "catalog:",
         "react-dom": "catalog:",
+        "react-simple-keyboard": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
         "zustand": "catalog:",
@@ -123,6 +124,7 @@
     "msw": "3.0.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-simple-keyboard": "3.8.297",
     "ts-pattern": "5.9.2",
     "type-fest": "5.10.0",
     "zod": "4.6.7",
@@ -1170,6 +1172,8 @@
     "react-dom": ["react-dom@19.3.1", "", { "dependencies": { "scheduler": "^0.28.0" }, "peerDependencies": { "react": "^19.3.1" } }, "sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ=="],
 
     "react-is": ["react-is@17.0.2", "", {}, "sha512-w2GsyukL62IJnlaff/nRegPQR94C/XXamvMWmSHRJ4y7Ts/4ocGRmTHvOs8PSE6pB3dWOrD/nueuU5sduBsQ4w=="],
+
+    "react-simple-keyboard": ["react-simple-keyboard@3.8.297", "", { "peerDependencies": { "react": "^16.0.0 || ^17.0.0 || ^18.0.0 || ^19.0.0", "react-dom": "^16.0.0 || ^17.0.0 || ^18.0.0 || ^19.0.0" } }, "sha512-ZH8tA5+4SwMGoIGY1YaKvgZUAHfm32qoawpXUNFP/alzcTApVXiG50pgQ4RDPadRRA9TzUnh0e12dkHlw5O21A=="],
 
     "read-binary-file-arch": ["read-binary-file-arch@1.0.6", "", { "dependencies": { "debug": "^4.3.4" }, "bin": { "read-binary-file-arch": "cli.js" } }, "sha512-BNg9EN3DD3GsDXX7Aa8O4p92sryjkmzYYgmgTAc6CA4uGLEDzFfxOxugu21akOxpcXHiEgsYkC6nPsQvLLLmEg=="],
 

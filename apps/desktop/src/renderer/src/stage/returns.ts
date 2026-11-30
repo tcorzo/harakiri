@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { create } from "zustand";
 
 import { focusFirst } from "../ui/focus";
-import { playKey } from "./destinations";
+import { isTopLineKey, playKey } from "./destinations";
 import type { Destination } from "./destinations";
 
 /**
@@ -91,6 +91,18 @@ export const focusWhenMounted = (keys: readonly string[], onGiveUp?: () => void)
 };
 
 /**
+ * Focuses `key` once it mounts, else `fallback`. The top line is drawn after the screen, so its keys
+ * register after a screen's arrival runs, and a fallback that is already there would win; the top
+ * line always mounts, so a key on it (the cog Settings was opened from, say) is waited for itself.
+ */
+const returnTo = (key: string, fallback: string): (() => void) =>
+  isTopLineKey(key)
+    ? focusWhenMounted([key], () => {
+        focusFirst(fallback);
+      })
+    : focusWhenMounted([key, fallback]);
+
+/**
  * A destination's focus as it mounts: the key it was left on, or `fallback` when that key is gone
  * (a card that left its row). Returns the key it read, once, so a screen can mount a row scrolled
  * to it (`RowStack`'s `openAt`). A key that mounts late (a virtualized card, data still on its
@@ -101,9 +113,7 @@ export const useArrival = (destination: Destination, fallback: string): string |
   // oxlint-disable-next-line react/hook-use-state -- read once as the screen mounts, never set
   const [key] = useState(() => useReturns.getState().to[destination]);
 
-  const arrive = useEffectEvent(() =>
-    key === undefined ? undefined : focusWhenMounted([key, fallback])
-  );
+  const arrive = useEffectEvent(() => (key === undefined ? undefined : returnTo(key, fallback)));
 
   useEffect(() => arrive(), []);
 

@@ -31,8 +31,8 @@ describe(searchMove, () => {
       move: [shelfRowKey(rowIds.films), shelfRowKey(rowIds.people)],
     },
     {
-      name: "right off the wide line's last key reaches the results",
-      from: keyCapKey(keyboardKey, 4, 4),
+      name: "right off the bottom line's last key reaches the results",
+      from: keyCapKey(keyboardKey, 3, 3),
       press: "right",
       place: found,
       move: [shelfRowKey(rowIds.films), shelfRowKey(rowIds.people)],

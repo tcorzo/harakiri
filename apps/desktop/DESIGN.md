@@ -209,7 +209,7 @@ A warm near-black night palette with warm paper type and one dark arterial red t
 ### Neutral
 
 - **Programme Ink** (ink): the page. Body background, the ink field over artwork, and focused text on paper inversions.
-- **Raised Ink** (ink-raised): image placeholders before artwork loads, on-screen keyboard keys, and the side sheet for track choice.
+- **Raised Ink** (ink-raised): image placeholders before artwork loads, and the side sheet for track choice. On-screen keyboard keys are caps of Paper mixed 18% into Ink, function keys 13%, so they stand off the Dock Panel as well as off bare Ink.
 - **Ink Rule** (ink-line): the unfilled part of the handoff's station bars.
 - **House Dark** (house): the near-black ground of the screening handoff, darker than the page, as the lights go down. At this lightness sRGB holds it at #010100: the warm hue is a hair off black, no more, which is the point.
 - **Shade** (shade): a translucent dark used only inside soft shadows, under logos and behind the side sheet.
@@ -337,7 +337,7 @@ Three actions and no more, 4.5rem tall. Off the stage they are square and share 
 Two treatments share the stage, Lift and Dock. Neither draws a ring or an outline, and neither changes the red. Each focusable names its kind with `[data-af]`. Focus is read from a `[data-af-lit]` mark that `ui/focus-lit.ts` moves with DOM focus, so focus still shows while the window is in the background, where Chromium stops matching `:focus`.
 
 - **Lift** is for posters, stills and Play. A picture grows to 1.1 from its centre and Play to 1.08, and the focus lift shadow falls under it. A still's label turns Paper. The rest of the row does not change: no dimming, no glow, no line.
-- **Dock** is for everything set in type or drawn as a mark: the top line, quiet actions, the season select, sheet lines, a name in search, A to Z letters and keyboard keys. A group marked `[data-dock]` (the destinations, the keyboard, a side sheet's lines) holds one Paper highlight that slides to the focused item over 220ms, and the item's type turns Ink as the highlight arrives. Focus leaving or entering a group never moves the highlight: it fades out where it stands as focus leaves (to the crane or the cog, say), and fades in on the item focus enters, both over the 200ms of a standing item's fill, so the two read as one hand-off. The destinations and the keyboard sit on a Dock Panel. An item that stands alone (the crane, the cog, a quiet action, the season select, a letter) fills with Paper in place, and its type turns Ink. A letter also grows to 1.1, because it is small.
+- **Dock** is for everything set in type or drawn as a mark: the top line, quiet actions, the season select, sheet lines, a name in search, A to Z letters and keyboard keys. A group marked `[data-dock]` (the destinations, the keyboard, a side sheet's lines) holds one Paper highlight that slides to the focused item over 220ms, and the item's type turns Ink as the highlight arrives. Focus leaving or entering a group never moves the highlight: it fades out where it stands as focus leaves (to the crane or the cog, say), and fades in on the item focus enters, both over the 200ms of a standing item's fill, so the two read as one hand-off. The destinations and the keyboard sit on a Dock Panel. An item that stands alone (the crane, the cog, a quiet action, the season select, a letter) fills with Paper in place, and its type turns Ink. A letter, which is small, opens into a square as wide as the rail and moves the letters under it down to make room (owner, 2026-11-30).
 - Every Lift picture, Play and Dock shape takes the 24px corner (`--sh`).
 - The weight rises one step on focus (see Typography, The stage).
 - Motion: 240ms on the curtain ease for the growth and the shadow, 200ms linear for colour, fill and weight. Under reduced motion nothing moves, and the end state is the same.
@@ -356,7 +356,7 @@ Cards live only on the stage. Each picture takes the 24px corner, with a Raised 
 ### Inputs / Fields
 
 - **Style:** no box. A condensed uppercase label above, then the value at title size on a bare underline in Faint Paper.
-- **Focus:** the underline turns paper and the field fills with Raised Ink, two cues together. The on-screen keyboard sits beneath, with Raised Ink keys; the submit key adds a hairline frame and goes wide and heavy. On the stage the field's focus is its underline turning Paper, and the keyboard sits on a Dock Panel whose highlight slides between the keys.
+- **Focus:** the underline turns paper and the field fills with Raised Ink, two cues together. The on-screen keyboard sits beneath, set as a phone or a TV sets one: letters on equal caps with the shorter lines centred, Shift (once for a capital, twice for caps lock) and Delete as Phosphor glyphs, ?123 and #+= layers, and a wide space bar. A step that ends in an action (Connect, Next, Sign in) has a submit key with a hairline frame, wide and heavy; Search has none, because Right from a line's end goes into the results (owner, 2026-11-30). On the stage the field's focus is its underline turning Paper, and the keyboard sits on a Dock Panel whose highlight slides between the keys.
 - **Error:** a Torch Amber square before a plain sentence saying what went wrong and what to do.
 
 ### Navigation
@@ -410,7 +410,7 @@ Before playback hands off to the player, the screen moves through three stations
 - **Do** show focus with two cues. On the stage: a growth plus the focus lift shadow under a picture or Play (Lift), or the Paper highlight or fill with the type turned Ink (Dock). Off the stage: the paper outline with scale, or a full paper inversion. Never only a colour change.
 - **Do** leave the items around the focused one as they are: focus is the focused item's own Lift or Dock.
 - **Do** set the stage in `--font-stage` at one width, ranked by size, weight and tone. Off the stage, set names wide (118 to 125%) and facts condensed (72%) with tabular figures.
-- **Do** mark signal state by shape only where harakiri changes the signal (half square mapped, outline square decoded), with the word kept for assistive tech and as a tooltip. Native facts carry no mark.
+- **Do** mark signal state by shape only in the screening handoff, and only where harakiri changes the signal (half square mapped, outline square decoded). The note line states what the file is and carries no state, mark or word (owner, 2026-11-30).
 - **Do** keep the note line quiet (Dim Paper at 500, no boxes): the film is the content.
 - **Do** put type over artwork only on the eased ink field.
 - **Do** dim only the pictures of inactive rows; keep their type at full contrast.

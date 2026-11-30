@@ -55,6 +55,7 @@
       opacity 360ms var(--af-ease),
       background-color 200ms linear,
       box-shadow 240ms var(--af-ease),
+      height 240ms var(--af-ease),
       font-weight 200ms linear;
   }
 
@@ -100,6 +101,33 @@
     color: var(--color-paper);
   }
 
+  /*
+   * A card's title too long for the card (`marquee.tsx`) ends in an ellipsis at rest. Lit, it holds
+   * a moment and then scrolls round, its copy following a gap behind, so the loop has no seam.
+   */
+  & .af-marquee {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  & .af-marquee > [aria-hidden] {
+    display: none;
+  }
+
+  & [data-af-lit] .af-marquee[data-overrun] {
+    text-overflow: clip;
+    mask-image: linear-gradient(to right, #000 calc(100% - 1.5em), transparent);
+  }
+
+  & [data-af-lit] .af-marquee[data-overrun] > span {
+    display: inline-block;
+    padding-right: 2.5em;
+    animation: af-marquee var(--marquee-time) linear 0.6s infinite;
+  }
+
   /* ---- Dock: type and marks ---- */
 
   & [data-dock] {
@@ -122,6 +150,7 @@
   /* The panel takes its padding from the margin, so the keys stay where they were. */
   & [data-dock="keys"] {
     margin: calc(-1 * var(--dock-pad));
+    border-radius: calc(var(--key-radius) + var(--dock-pad));
   }
 
   & [data-dock="destinations"] [data-af="word"].stage-nav-word {
@@ -142,9 +171,15 @@
     anchor-name: --dock-at;
   }
 
-  & [data-dock="keys"] button {
+  /* A key keeps its cap; the lit one gives it up for the highlight behind it. */
+  & [data-dock="keys"] button[data-af-lit] {
     border-color: transparent;
     background-color: transparent;
+  }
+
+  /* The keys' highlight takes their caps' shape. */
+  & [data-dock="keys"]::before {
+    border-radius: var(--key-radius);
   }
 
   /*
@@ -188,9 +223,12 @@
     color: var(--color-ink);
   }
 
-  /* A rail letter is a small target: it grows a little, so the fill reads from the couch. */
+  /*
+   * A rail letter is a small target: lit, it opens into a square as wide as the rail, so the fill
+   * reads from the couch, and the letters under it move down to make room.
+   */
   & [data-af="letter"][data-af-lit] {
-    transform: scale(1.1);
+    height: 2.5rem;
   }
 
   & [data-af="line"][data-af-lit] * {
@@ -220,5 +258,16 @@
   & .af-field input[data-af-lit] {
     border-color: var(--color-paper);
     background-color: transparent;
+  }
+}
+
+@keyframes af-marquee {
+  0%,
+  15% {
+    transform: translateX(0);
+  }
+
+  100% {
+    transform: translateX(-100%);
   }
 }

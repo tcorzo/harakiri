@@ -17,7 +17,7 @@ import { idOf, rawFilm } from "../test/items";
 import { startSpatial, stopSpatial } from "../test/spatial";
 import { renderStage } from "../test/stage";
 import { focusFirst } from "../ui/focus";
-import { destinationPath, detailsKey } from "./destinations";
+import { destinationPath, detailsKey, settingsKey } from "./destinations";
 
 const filmId = ItemId.parse("0123456789abcdef0123456789abcdef");
 
@@ -149,6 +149,32 @@ describe("the stage layout", () => {
 
     await expect.poll(() => router.state.location.pathname).toBe("/settings");
     expect(router.history).toHaveLength(length + 1);
+  });
+
+  it("comes back from Settings onto the cog it was opened from", async () => {
+    const films = [rawFilm(1), rawFilm(2)];
+
+    const { router } = await renderStage({
+      at: destinationPath.movies,
+      seed: (queryClient, ctx) => {
+        seedHome(queryClient, ctx);
+        // Posters under the top line: a first card the return could fall back to.
+        queryClient.setQueryData(filmsQuery(ctx).queryKey, films);
+
+        for (const film of films) {
+          queryClient.setQueryData(rawItemQuery(ctx, idOf(film)).queryKey, film);
+        }
+      },
+    });
+
+    await expect.poll(() => focusFirst(settingsKey)).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => router.state.location.pathname).toBe("/settings");
+
+    router.history.back();
+
+    await expect.poll(() => router.state.location.pathname).toBe(destinationPath.movies);
+    await expect.poll(getCurrentFocusKey).toBe(settingsKey);
   });
 
   it("records a request nothing seeded, and rejects it", async () => {

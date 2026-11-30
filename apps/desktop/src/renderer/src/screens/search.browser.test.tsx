@@ -236,8 +236,8 @@ describe("Search", () => {
       throw new Error("no keyboard Dock");
     }
 
-    // The last key of the second line, "p": Right from it leaves the board for the results.
-    const edge = keyCapKey(keyboardKey, 1, 9);
+    // The last key of the second line, "l": Right from it leaves the board for the results.
+    const edge = keyCapKey(keyboardKey, 1, 8);
     await expect.poll(() => focusFirst(edge)).toBe(true);
     await delay(400);
     const onEdge = dockFrame(keys);

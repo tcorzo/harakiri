@@ -6,6 +6,7 @@ import { episodeCode, imageUrl } from "../data/entry";
 import type { Entry, ImageRef } from "../data/entry";
 import { CheckCircleMark } from "../ui/glyphs";
 import { remPx } from "../ui/marks";
+import { MarqueeLine } from "../ui/marquee";
 import { episodeNumber } from "./helpers";
 
 /*
@@ -142,9 +143,10 @@ export const StillCard = ({ entry, server, focusKey, onFocus, onPress }: CardPro
       </span>
       {episode ? (
         <span className="flex items-baseline gap-3">
-          <span className="af-label text-body text-paper-dim truncate font-[540]">
-            {entry.series?.name ?? entry.title}
-          </span>
+          <MarqueeLine
+            text={entry.series?.name ?? entry.title}
+            className="af-label text-body text-paper-dim font-[540]"
+          />
           <span className="text-caption text-paper-faint ml-auto shrink-0 font-[500]">
             {episodeCode(entry)}
           </span>
@@ -184,9 +186,7 @@ export const EpisodeCard = ({ entry, server, focusKey, onFocus, onPress }: CardP
         <span className="text-caption text-paper-faint w-[1.75ch] shrink-0 text-right font-[520]">
           {episodeNumber(entry)}
         </span>
-        <span className="af-label text-body text-paper-dim min-w-0 truncate font-[500]">
-          {entry.title}
-        </span>
+        <MarqueeLine text={entry.title} className="af-label text-body text-paper-dim font-[500]" />
         {entry.played ? <CheckCircleMark className="text-paper-dim ml-auto shrink-0" /> : null}
       </span>
     </button>
@@ -217,9 +217,7 @@ export const SearchEpisodeCard = ({ entry, server, focusKey, onFocus, onPress }:
         <Progress progress={entry.progress} />
       </span>
       <span className="flex items-baseline gap-3">
-        <span className="af-label text-body text-paper-dim min-w-0 truncate font-[540]">
-          {entry.title}
-        </span>
+        <MarqueeLine text={entry.title} className="af-label text-body text-paper-dim font-[540]" />
         {entry.played ? <CheckCircleMark className="text-paper-dim shrink-0" /> : null}
       </span>
       <span className="text-caption text-paper-faint -mt-2 flex gap-3 font-[500]">
