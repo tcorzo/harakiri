@@ -40,14 +40,19 @@ export const checklist: readonly ChecklistItem[] = [
     id: "truehd",
     phase: "2, 8",
     text: "A TrueHD film shows Dolby TrueHD on the receiver",
+    // mpv's command line says what the play started with; a step-down over IPC later shows only
+    // as a downgrade.
     auto: (facts) => {
       if (facts.audioSpdif === undefined) {
         return "mpv's command line has no --audio-spdif: it bitstreams nothing";
       }
 
-      return facts.audioSpdif.split(",").includes("truehd")
-        ? null
-        : `mpv may bitstream only ${facts.audioSpdif}`;
+      return first(
+        facts.audioSpdif.split(",").includes("truehd")
+          ? null
+          : `mpv may bitstream only ${facts.audioSpdif}`,
+        noDowngrade(facts)
+      );
     },
   },
   {

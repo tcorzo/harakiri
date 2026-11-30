@@ -1,8 +1,6 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
 
-import { MPV_LOG_LINE } from "@harakiri/mpv";
-
 import {
   FACT_SEPARATOR,
   HOST_LINE,
@@ -12,7 +10,8 @@ import {
   RUN_LOG_NAME,
   STARTING_MPV,
   UPDATES_CATEGORY,
-} from "../../../../apps/desktop/src/main/run-log-lines";
+} from "@harakiri/desktop/run-log-lines";
+import { MPV_LOG_LINE } from "@harakiri/mpv";
 
 /** mpv's `Display 0 (<name>): [x, y, w, h] @ <fps> FPS`: the output gamescope or X11 gives it. */
 export interface DisplayLine {

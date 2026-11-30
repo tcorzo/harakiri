@@ -3,13 +3,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { setImmediate } from "node:timers/promises";
 
+import { PLAYING_AS, STARTING_MPV } from "@harakiri/desktop/run-log-lines";
 import { getTextFormatter } from "@logtape/logtape";
 import type { LogLevel, LogRecord } from "@logtape/logtape";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { PLAYING_AS, STARTING_MPV } from "../../../../apps/desktop/src/main/run-log-lines";
 import { HTPC_REFUSAL, runHtpcCheck } from "./check";
 import type { CheckIo } from "./check";
+import { checklist } from "./checklist";
 import type { ChecklistItem } from "./checklist";
 import { newestRunLog, parseRunLog } from "./run-log";
 
@@ -254,6 +255,26 @@ const io = (overrides: Partial<CheckIo>): CheckIo => {
   };
 };
 
+/** What item `id` reads from a log with `text`. */
+const auto = (id: string, text: string) =>
+  checklist.find((item) => item.id === id)?.auto?.(parseRunLog(text));
+
+describe("the checklist's log reads", () => {
+  it("truehd fails on a downgrade the watcher logged, though mpv started bitstreaming TrueHD", () => {
+    expect(auto("truehd", EXCERPT)).toBe(
+      "Playing below best: Scaled down to 1920×1080 by the output."
+    );
+  });
+
+  it("truehd agrees with a TrueHD bitstream and no downgrade", () => {
+    const noDowngrade = EXCERPT.split("\n")
+      .filter((line) => !line.includes("Playing below best"))
+      .join("\n");
+
+    expect(auto("truehd", noDowngrade)).toBeNull();
+  });
+});
+
 describe(runHtpcCheck, () => {
   afterEach(removeDirs);
 
@@ -305,7 +326,9 @@ describe(runHtpcCheck, () => {
     ]);
     expect(run.exitCode).toBe(1);
     expect(run.reportName).toBe("2026-11-29T20-00-00.md");
-    expect(run.report).toContain("- Run log: ~/harakiri-2026-11-29T20-00-00-200.log");
+    expect(run.report).toContain(
+      "- Run log: ~/harakiri-2026-11-29T20-00-00-200.log, started 2026-11-29T20:00:00.000Z"
+    );
   });
 
   it("the owner's answer decides, and the log's reason is kept as evidence", async () => {

@@ -88,7 +88,7 @@ const renderReport = (startedAt: Date, results: readonly ItemResult[], home: str
       "",
       `- Answer: ${passed ? "yes" : "no"}`,
       `- Log: ${logLine(evidence.auto)}`,
-      `- Run log: ${evidence.log === null ? "none since the check began" : fromHome(home, evidence.log.path)}`,
+      `- Run log: ${evidence.log === null ? "none since the check began" : `${fromHome(home, evidence.log.path)}, started ${evidence.log.startedAt.toISOString()}`}`,
       ...(evidence.summary === undefined ? [] : [`- Shows: ${evidence.summary}`]),
     ].join("\n")
   );

@@ -69,6 +69,7 @@
       },
       "dependencies": {
         "@clack/prompts": "1.8.1",
+        "@harakiri/desktop": "workspace:*",
         "@harakiri/mpv": "workspace:*",
         "@logtape/logtape": "catalog:",
         "@logtape/pretty": "catalog:",

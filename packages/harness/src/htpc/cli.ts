@@ -33,6 +33,9 @@ const evidenceLine = (evidence: Evidence): string => {
 
 const main = async (): Promise<number> => {
   intro("harakiri HTPC check");
+  log.warn(
+    "Quit harakiri now and start it again once the first item shows: only run logs started after the check began count."
+  );
 
   const run = await runHtpcCheck({
     env: process.env,
