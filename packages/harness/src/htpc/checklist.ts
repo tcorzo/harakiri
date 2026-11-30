@@ -34,7 +34,7 @@ export const checklist: readonly ChecklistItem[] = [
   {
     id: "updater",
     phase: "1",
-    text: "In Desktop Mode, from a fresh start: harakiri not in Steam (remove its shortcut) and signed out (Settings). Open Steam, then start the release's AppImage from where it will stay, say `~/Applications`: it starts, and the updater logs no ERR",
+    text: "In Desktop Mode, from a fresh start: harakiri not in Steam (remove its shortcut) and signed out (Settings). Open Steam, then start the AppImage under test (the latest release's; on a rerun for `update`, the one this pass checked) from where it will stay, say `~/Applications`: it starts, and the updater logs no ERR",
     auto: (facts) =>
       facts.updaterErrors.length === 0
         ? null
@@ -43,7 +43,7 @@ export const checklist: readonly ChecklistItem[] = [
   {
     id: "add-to-steam",
     phase: "10",
-    text: `Still in Desktop Mode: sign in to your server, then choose "Add to Steam" on the library's card. It adds harakiri with its artwork, without a Steam restart, and Steam keeps the script as the target`,
+    text: `Still in Desktop Mode: sign in to your server, then choose "Add to Steam" on the library's card or in Settings (the card stays away once you chose "Not now"). It adds harakiri with its artwork, without a Steam restart, and Steam keeps the script as the target`,
   },
   {
     id: "desktop-sign-in",
@@ -143,7 +143,7 @@ export const checklist: readonly ChecklistItem[] = [
   {
     id: "game-resolution",
     phase: "#20",
-    text: "Set Steam → harakiri → Properties → Game Resolution to Native, start harakiri and play a 4K film: the output is 4K (not yet verified)",
+    text: "Set Steam → harakiri → Properties → Game Resolution to Native, then quit harakiri and start it again from Steam (Steam applies it only at launch), and play a 4K film: the output is 4K (not yet verified)",
     auto: (facts) => (facts.display?.width === 3840 ? null : displayText(facts)),
   },
   {
@@ -171,7 +171,7 @@ export const checklist: readonly ChecklistItem[] = [
   {
     id: "update",
     phase: "1, 10",
-    text: `Needs a release newer than the running one; without one, answer no. In Game Mode, choose "Restart to update" in Settings: harakiri comes back, and Steam still shows it running. Quit, then start it from Steam again: the Shows line names the new version`,
+    text: `Answered on a rerun after the next release: on a first pass there is no newer release, so answer no. On the rerun, start the AppImage the first pass checked, now the older one, from Steam in Game Mode, and let it download the update. Choose "Restart to update" in Settings: harakiri comes back, and Steam still shows it running. Quit, then start it from Steam again: the Shows line names the new version`,
     auto: (facts) =>
       facts.appVersion === undefined ? "the run log names no harakiri version" : null,
   },

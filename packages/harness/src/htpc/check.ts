@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 
 import { checklist, logSummary } from "./checklist";
 import type { ChecklistItem } from "./checklist";
@@ -48,11 +48,44 @@ export interface CheckRun {
   readonly exitCode: number;
 }
 
-/** Names each path under `home` from `~`: the report goes to a public issue. */
-const fromHome = (home: string, text: string): string => {
-  const root = home.replace(/\/+$/u, "");
+const realHome = (home: string): string => {
+  try {
+    return realpathSync(home);
+  } catch {
+    return home;
+  }
+};
 
-  return root === "" ? text : text.replaceAll(`${root}/`, "~/");
+/**
+ * Every spelling of `home`: as given, its real path, and the `/home` ↔ `/var/home` alias (on
+ * Bazzite the home is under `/var/home`, and `/home` links there).
+ */
+const homeSpellings = (home: string): string[] => {
+  const roots = [home, realHome(home)].map((root) => root.replace(/\/+$/u, ""));
+
+  const aliases = roots.flatMap((root) => {
+    if (root.startsWith("/var/home/")) {
+      return [root.slice("/var".length)];
+    }
+
+    return root.startsWith("/home/") ? [`/var${root}`] : [];
+  });
+
+  // Longest first, so a `/var/home` spelling is replaced whole, never left as `/var~/`.
+  return [...new Set([...roots, ...aliases])]
+    .filter((root) => root !== "")
+    .toSorted((a, b) => b.length - a.length);
+};
+
+/** Names each path under `home`, in any spelling, from `~`: the report goes to a public issue. */
+const fromHome = (home: string, text: string): string => {
+  let named = text;
+
+  for (const root of homeSpellings(home)) {
+    named = named.replaceAll(`${root}/`, "~/");
+  }
+
+  return named;
 };
 
 const evidenceOf = (item: ChecklistItem, logsDir: string, startedAt: Date): Evidence => {

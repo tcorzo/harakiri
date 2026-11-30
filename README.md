@@ -110,7 +110,7 @@ mise run package               # the same AppImage a release ships, into apps/de
 2. Clone the repo there, run `mise trust && mise install`, and put `HARAKIRI_HTPC=1` in `.env`.
 3. From a phone or a laptop, SSH in and run `mise run htpc:check` in the clone. It installs the dependencies (`bun install --frozen-lockfile`) first. Run it over SSH: switching to Game Mode ends the desktop session, and any terminal in it.
 
-The items follow the Steam Game Mode steps above, from a fresh install in Desktop Mode through one switch to Game Mode. The check rewrites its result, `.cache/htpc/<start time>.md`, after each answer, so a dropped session keeps what was answered. A rerun starts over, in a new file.
+The items follow the Steam Game Mode steps above, from a fresh install in Desktop Mode through one switch to Game Mode. The check rewrites its result, `.cache/htpc/<start time>.md`, after each answer, so a dropped session keeps what was answered. A rerun starts over, in a new file. The `update` item needs a second run after the next release: on the first, answer no; on the rerun, start the AppImage the first run checked and let it update.
 
 > [!TIP]
 > Heavy processes run in their own memory-capped systemd scope through [`scripts/bounded.sh`](scripts/bounded.sh), and `mise run watchdog` stops the largest one before the machine runs out of memory. The `mise` tasks already do this.

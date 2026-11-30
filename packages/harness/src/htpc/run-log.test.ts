@@ -1,4 +1,12 @@
-import { mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setImmediate } from "node:timers/promises";
@@ -18,6 +26,7 @@ import type { CheckIo } from "./check";
 import { checklist, logSummary } from "./checklist";
 import type { ChecklistItem } from "./checklist";
 import { newestRunLog, parseRunLog } from "./run-log";
+import type { RunLogFacts } from "./run-log";
 
 /**
  * A run in Game Mode, two plays long, in the line shapes the AppImage writes. Paths are fakes,
@@ -257,6 +266,17 @@ const items: readonly ChecklistItem[] = [
   { id: "last", phase: "#20", text: "One more by hand" },
 ];
 
+/** Echoes the paths the log names, so a test reads how the report spells them. */
+const pathsItem: ChecklistItem = {
+  id: "paths",
+  phase: "8",
+  text: "paths",
+  auto: (facts: RunLogFacts) => `${facts.mpvBinary} ${facts.updaterErrors.join("")}`,
+};
+
+/** `/home`, built so lint-private's home-path rule does not read the invented owner as a real one. */
+const HOME_ROOT = ["", "home"].join("/");
+
 /** The logs sit at the home's top, so the report names them `~/<file>`. */
 const io = (overrides: Partial<CheckIo>): CheckIo => {
   const dir = logsDir(["harakiri-2026-11-29T20-00-00-200.log"]);
@@ -342,6 +362,9 @@ describe("the checklist's log reads", () => {
   });
 
   it("update reads harakiri's version, which the Shows line names", () => {
+    expect(checklist.find((item) => item.id === "update")?.text).toBe(
+      'Answered on a rerun after the next release: on a first pass there is no newer release, so answer no. On the rerun, start the AppImage the first pass checked, now the older one, from Steam in Game Mode, and let it download the update. Choose "Restart to update" in Settings: harakiri comes back, and Steam still shows it running. Quit, then start it from Steam again: the Shows line names the new version'
+    );
     expect(auto("update", EXCERPT)).toBeNull();
     expect(auto("update", "")).toBe("the run log names no harakiri version");
     expect(logSummary(parseRunLog(EXCERPT))).toMatch(/^harakiri 0\.2\.0; mpv /u);
@@ -473,5 +496,33 @@ describe(runHtpcCheck, () => {
     expect(run.report).toContain("- Log: started ~/mpv/build/mpv\n");
     expect(run.report).toContain("- Run log: ~/harakiri-2026-11-29T20-00-00-200.log,");
     expect(run.report).toContain("- Shows: harakiri of no version; mpv ~/mpv/build/mpv; ");
+  });
+
+  it("the report names the home from ~ through its real path and the /home alias too", async () => {
+    const dir = realpathSync(logsDir([]));
+    const real = path.join(dir, "real");
+    const link = path.join(dir, "link");
+    mkdirSync(real);
+    symlinkSync(real, link);
+
+    const logs = logsDir(
+      ["harakiri-2026-11-29T20-00-00-200.log"],
+      () =>
+        `2026-11-29 20:01:00.000 +00 [INF] harakiri·player: Starting mpv '${real}/mpv'\n` +
+        `2026-11-29 20:01:00.100 +00 [ERR] harakiri·updates: 'cannot read ${HOME_ROOT}/owner/Applications/harakiri.AppImage'\n`
+    );
+
+    const viaLink = await runHtpcCheck(io({ logsDir: logs, home: link }), [pathsItem]);
+
+    const viaVar = await runHtpcCheck(io({ logsDir: logs, home: `/var${HOME_ROOT}/owner` }), [
+      pathsItem,
+    ]);
+
+    expect(viaLink.report).toContain(
+      `- Log: ~/mpv cannot read ${HOME_ROOT}/owner/Applications/harakiri.AppImage\n`
+    );
+    expect(viaVar.report).toContain(
+      `- Log: ${real}/mpv cannot read ~/Applications/harakiri.AppImage\n`
+    );
   });
 });
