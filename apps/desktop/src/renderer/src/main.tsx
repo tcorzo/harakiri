@@ -1,11 +1,10 @@
 import "@fontsource-variable/archivo/standard.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createHashHistory, createRouter, RouterProvider } from "@tanstack/react-router";
+import { createHashHistory, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import { routeTree } from "./routeTree.gen";
-import { ErrorScreen } from "./ui/error-screen";
+import { createAppRouter } from "./router";
 import { startSpatialNavigation } from "./ui/spatial";
 
 import "./styles.css";
@@ -25,19 +24,7 @@ const queryClient = new QueryClient({
 });
 
 // The app is loaded from file:// in production, where path-based history has nothing to resolve against.
-const router = createRouter({
-  routeTree,
-  history: createHashHistory(),
-  context: { queryClient },
-  defaultErrorComponent: ErrorScreen,
-  defaultPendingMinMs: 0,
-});
-
-declare module "@tanstack/react-router" {
-  interface Register {
-    router: typeof router;
-  }
-}
+const router = createAppRouter(createHashHistory(), queryClient);
 
 const root = document.querySelector("#root");
 

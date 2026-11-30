@@ -9,7 +9,7 @@ import { focusFirst } from "../ui/focus";
 import { Sheet, SheetAction } from "../ui/sheet";
 
 /** Asks before the library's last Back leaves the app; Stay is focused, so a stray press stays. */
-const ExitSheet = ({ onStay }: { readonly onStay: () => void }) => {
+export const ExitSheet = ({ onStay }: { readonly onStay: () => void }) => {
   const { data: updates } = useQuery(updateStatusQuery);
 
   useEffect(() => {

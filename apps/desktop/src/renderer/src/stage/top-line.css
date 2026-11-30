@@ -1,0 +1,77 @@
+/*
+ * The stage's top wash and top line. The layout imports it once, after ui/stage.css.
+ */
+
+/* Registered, so a change of strength eases like the re-light instead of jumping. */
+@property --stage-wash {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0.9;
+}
+
+@property --stage-halo {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+[data-stage] {
+  transition:
+    --stage-wash 900ms var(--ease-curtain),
+    --stage-halo 900ms var(--ease-curtain);
+
+  /*
+   * Full strength down to the foot of the top line, then an eased ramp into the picture, so a
+   * bright sky darkens under the line and never ends on a horizon.
+   */
+  & .stage-top-wash {
+    position: absolute;
+    inset: 0 0 auto;
+    height: calc(var(--spacing-safe-y) + 20rem);
+    pointer-events: none;
+    opacity: var(--stage-wash);
+    background: linear-gradient(
+      to bottom,
+      var(--color-ink) 0,
+      var(--color-ink) calc(var(--spacing-safe-y) + 4.75rem),
+      color-mix(in oklch, var(--color-ink) 86%, transparent) calc(var(--spacing-safe-y) + 7.5rem),
+      color-mix(in oklch, var(--color-ink) 58%, transparent) calc(var(--spacing-safe-y) + 10.5rem),
+      color-mix(in oklch, var(--color-ink) 28%, transparent) calc(var(--spacing-safe-y) + 14rem),
+      color-mix(in oklch, var(--color-ink) 8%, transparent) calc(var(--spacing-safe-y) + 17rem),
+      transparent 100%
+    );
+  }
+
+  /*
+   * The last resort, and only on the brightest pictures: a soft, very wide shadow behind the line's
+   * type and marks. It never draws an edge, and the lit item, filled with paper, drops it.
+   */
+  & .stage-top-item {
+    text-shadow: 0 0 1.75rem oklch(0.06 0.006 40 / calc(var(--stage-halo) * 0.9));
+  }
+
+  & .stage-top-item svg {
+    filter: drop-shadow(0 0 0.9rem oklch(0.06 0.006 40 / calc(var(--stage-halo) * 0.85)));
+  }
+
+  & .stage-top-item[data-af-lit] {
+    text-shadow: none;
+  }
+
+  & .stage-top-item[data-af-lit] svg {
+    filter: none;
+  }
+
+  /* The crane's target is a square round the crane, centred on the line and on the safe edge. */
+  & .stage-top-line > .stage-top-crane {
+    width: 4.25rem;
+    padding: 0;
+    align-items: center;
+    justify-content: center;
+    margin: 0 0 -0.375rem -1rem;
+  }
+
+  & .stage-top-line > .stage-top-cog {
+    margin-right: -0.6875rem;
+  }
+}
