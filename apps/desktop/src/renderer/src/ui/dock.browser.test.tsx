@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { page } from "vitest/browser";
 
+import { dockFrame, dockFramesAfter, isAt } from "../test/dock";
+import type { DockFrame } from "../test/dock";
 import { useFocusLit } from "./focus-lit";
 
 import "./stage.css";
@@ -30,56 +32,18 @@ const TopLine = () => {
   );
 };
 
-interface Frame {
-  readonly left: number;
-  readonly right: number;
-  readonly opacity: number;
-}
+const nav = (): Element => page.getByRole("navigation", { name: "Destinations" }).element();
 
-/** A computed length such as "5.1875px", as a number of pixels. */
-const px = (length: string): number => Number(length.replace(/px$/u, ""));
+const highlight = (): DockFrame => dockFrame(nav());
 
-const highlight = (): Frame => {
-  const nav = page.getByRole("navigation", { name: "Destinations" }).element();
-  const style = getComputedStyle(nav, "::before");
-
-  return { left: px(style.left), right: px(style.right), opacity: Number(style.opacity) };
-};
-
-/** Every frame for `ms` after `act`, the first one included. */
-const framesAfter = async (act: () => void, ms: number): Promise<Frame[]> => {
-  const frames: Frame[] = [];
-  const start = performance.now();
-
-  act();
-
-  // oxlint-disable-next-line promise/avoid-new -- requestAnimationFrame has no promise form
-  await new Promise<void>((resolve) => {
-    const tick = (): void => {
-      frames.push(highlight());
-
-      if (performance.now() - start < ms) {
-        requestAnimationFrame(tick);
-      } else {
-        resolve();
-      }
-    };
-
-    tick();
-  });
-
-  return frames;
-};
+const framesAfter = async (act: () => void, ms: number): Promise<DockFrame[]> =>
+  await dockFramesAfter(nav(), act, ms);
 
 const focus =
   (name: string): (() => void) =>
   () => {
     page.getByRole("button", { name, exact: true }).element().focus();
   };
-
-/** The highlight's box, whatever its opacity, matches `at` within a pixel. */
-const isAt = (frame: Frame, at: Frame): boolean =>
-  Math.abs(frame.left - at.left) < 1 && Math.abs(frame.right - at.right) < 1;
 
 const settleMs = 400;
 
