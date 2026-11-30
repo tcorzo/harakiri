@@ -135,8 +135,21 @@ describe(browseMove, () => {
       press: "left",
       move: null,
     },
+    {
+      name: "down from the top line enters the grid at its first title, never the rail",
+      from: top,
+      press: "down",
+      move: [startedCard(0)],
+    },
+    {
+      name: "down from the cog enters the grid too",
+      from: settingsKey,
+      press: "down",
+      move: [startedCard(0)],
+    },
+    { name: "along the top line is the spatial search's", from: top, press: "right", move: null },
     { name: "nothing focused", from: null, press: "down", move: null },
-    { name: "a key off the grid", from: settingsKey, press: "down", move: null },
+    { name: "a key off the grid", from: "a-play", press: "down", move: null },
   ])("$name", ({ from, press, move }) => {
     expect(browseMove(press, from, grid)).toStrictEqual(move);
   });

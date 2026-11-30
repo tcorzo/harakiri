@@ -3,6 +3,7 @@ import { match } from "ts-pattern";
 import type { Entry } from "../data/entry";
 import { alphabet, initialOf } from "../shelf/helpers";
 import { shelfCardKey } from "../shelf/keys";
+import { isTopLineKey } from "../stage/destinations";
 import type { Move, MoveRule } from "../stage/moves";
 
 /** Titles on one printed line of the grid. */
@@ -120,6 +121,7 @@ const cardOn = (line: Line, column: number): Move => {
  * - Left from a first column enters the rail at the title's letter.
  * - Right from a letter jumps to its first title, as Enter does.
  * - Up and Down on the rail step to the next letter with titles (`railMove`).
+ * - Down from the top line enters the grid at its first title.
  */
 export const browseMove: MoveRule<GridModel> = (direction, key, grid) => {
   const letter = letterOf(key);
@@ -135,6 +137,14 @@ export const browseMove: MoveRule<GridModel> = (direction, key, grid) => {
       })
       .with("left", () => null)
       .exhaustive();
+  }
+
+  // Down from the top line enters the grid at its first title: the rail's # stands a little higher
+  // than the first line, so the spatial search would pick it.
+  if (key !== null && isTopLineKey(key) && direction === "down") {
+    const [first] = grid.lines;
+
+    return first === undefined ? null : cardOn(first, 0);
   }
 
   const place = key === null ? undefined : grid.places.get(key);

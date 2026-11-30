@@ -129,8 +129,9 @@ describe("Movies and Shows", () => {
     await renderStage({ at: destinationPath.movies, seed: seedFilms });
 
     await expectPaths([
-      // Up from the grid's first line is Movies on the top line.
+      // Up from the grid's first line is Movies on the top line, and Down comes back to the grid.
       { from: startedKey("A Film 2"), press: ["up"], lands: destinationKey("movies") },
+      { from: destinationKey("movies"), press: ["down"], lands: startedKey("A Film 2") },
       // Down a line at a time, to the first column of a line of F films, and Left into the rail.
       {
         from: allKey("1 Film"),
