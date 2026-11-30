@@ -58,10 +58,10 @@ Steam Game Mode on Bazzite is harakiri's main target. KDE Plasma on Wayland work
 
 1. In Desktop Mode, download `harakiri-x86_64.AppImage` from the latest release and make it executable, as above.
 2. Open Steam, then start harakiri and sign in to your server. harakiri has to be signed in to offer the next step.
-3. Choose "Add to Steam". The library offers it once, on a card headed "Play harakiri from Steam", and Settings offers it until harakiri is added. It adds a shortcut with harakiri's artwork. The shortcut runs a small launcher script that clears Steam's overlay `LD_PRELOAD`, which would crash the UI's GPU process. If Steam does not list harakiri in time, harakiri says so: open Steam and try again.
+3. Choose "Add to Steam". The library offers it once, on a card headed "Play harakiri from Steam", and Settings offers it until harakiri is added. It adds a shortcut and writes harakiri's artwork for it. The art may show only after Steam restarts. The shortcut runs a small launcher script that clears Steam's overlay `LD_PRELOAD`, which would crash the UI's GPU process. If Steam does not list harakiri in time, harakiri says so: open Steam and try again.
 4. Switch to Game Mode and start harakiri from your Steam library.
-5. If harakiri asks you to sign in, sign in with the gamepad. Game Mode has no keyring, so harakiri keeps the sign-in in a file only your user can read. Settings then says "Signed in on this device without a keyring". You sign in once: later launches open on the library.
-6. For HDR at the TV, turn on HDR in Steam's display settings. With it off, the player says "The display takes SDR only" and tone-maps HDR films to SDR.
+5. Sign in once more, with the gamepad. Game Mode has no keyring, so it cannot open the sign-in that Desktop Mode sealed in the desktop's keyring. This time harakiri keeps the sign-in in a file only your user can read, and Settings says "Signed in on this device without a keyring". From then on, both Game Mode and Desktop Mode open on the library.
+6. For HDR at the TV, turn on HDR in Steam's display settings. With it off, expect the player to say "The display takes SDR only" and tone-map HDR films to SDR. That is not verified in Game Mode yet.
 
 harakiri updates itself. It downloads a new release while nothing plays, and Settings offers "Restart to update". At each start it points the launcher script at the current AppImage, so the Steam shortcut keeps working.
 

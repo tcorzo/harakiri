@@ -29,8 +29,8 @@ The owner wants a sort of Tidal for films: a premium, theatrical library in whic
 
 The main target is Steam Game Mode on Bazzite. The HTPC boots into gamescope, and harakiri is one of Steam's shortcuts. KDE Plasma on Wayland (Fedora 44 or newer) stays supported, and it is the dev platform.
 
-- **Add to Steam.** Where Steam is installed, the library offers "Add to Steam" once, and Settings offers it until harakiri is added. The add needs Steam running and no Steam restart. The shortcut gets harakiri's artwork and runs a launcher script. The script clears Steam's overlay `LD_PRELOAD`, which crashes Chromium's GPU process and leaves the UI software-rendered. At each start harakiri points the script at the current AppImage, so the shortcut survives updates.
-- **Sign-in.** Game Mode has no keyring, so the token goes to a file (see "First-boot onboarding").
+- **Add to Steam.** Where Steam is installed and harakiri runs from its AppImage, the library offers "Add to Steam" once, and Settings offers it until harakiri is added. The add needs Steam running; that it needs no Steam restart is not yet verified. harakiri writes its artwork for the shortcut, which Steam may show only after it restarts. The shortcut runs a launcher script. The script clears Steam's overlay `LD_PRELOAD`, which crashes Chromium's GPU process and leaves the UI software-rendered. At each start harakiri points the script at the current AppImage, so the shortcut survives updates.
+- **Sign-in.** Game Mode has no keyring, so the token goes to a file (see "First-boot onboarding"). A sign-in made in Desktop Mode is sealed with the desktop's keyring, which Game Mode cannot open, so the first Game Mode launch asks to sign in once more (see "Open questions").
 - **HDR.** The colorspace hint follows how the compositor takes HDR (see "Fidelity rules"). The TV gets HDR only with Steam's HDR setting on.
 
 Acceptance, in Game Mode:
@@ -201,5 +201,6 @@ Everything committed runs and validates from a fresh clone on any machine: no NA
 
 ## Open questions
 
+- How a desktop sign-in carries into Game Mode. It does not yet: Game Mode cannot open the token the desktop's keyring sealed, so the owner signs in twice, once in each mode. After the second sign-in the token is in the file, and both modes open on the library. The acceptance item "signs in once" is not met until this is solved.
 - How far the mpv-drawn controls can carry the visual world in ASS.
 - Whether mpv's SDL gamepad input stays reliable when focus moves. If it does not, the fallback is the Chromium Gamepad API in the background or a native reader in the main process.

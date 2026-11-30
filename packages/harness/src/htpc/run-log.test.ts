@@ -273,6 +273,27 @@ describe("the checklist's log reads", () => {
 
     expect(auto("truehd", noDowngrade)).toBeNull();
   });
+
+  it("asks every item once, in order, with the desktop sign-in after Add to Steam", () => {
+    expect(checklist.map((item) => item.id)).toStrictEqual([
+      "updater",
+      "truehd",
+      "keyring",
+      "hdr-on",
+      "hdr-off",
+      "scaled",
+      "game-resolution",
+      "refresh",
+      "bundled-mpv",
+      "fel",
+      "add-to-steam",
+      "desktop-sign-in",
+      "gpu",
+      "steam-running",
+      "quick-access",
+      "overlay",
+    ]);
+  });
 });
 
 describe(runHtpcCheck, () => {

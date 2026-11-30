@@ -131,6 +131,11 @@ export const checklist: readonly ChecklistItem[] = [
     text: `Desktop Mode and Game Mode: "Add to Steam" adds harakiri with its artwork, without a Steam restart; Steam keeps the script as the target`,
   },
   {
+    id: "desktop-sign-in",
+    phase: "5, 10",
+    text: "Signed in on the desktop and added to Steam: the first Game Mode launch asks to sign in once more, and the launch after that opens on the library",
+  },
+  {
     id: "gpu",
     phase: "10",
     text: "From the shortcut, the UI is GPU-rendered",
