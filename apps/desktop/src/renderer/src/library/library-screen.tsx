@@ -663,7 +663,7 @@ export const LibraryScreen = () => {
           <SettingsLink />
         </div>
 
-        <LauncherCard />
+        <LauncherCard leaveTo={["hero-play", "library-settings"]} />
 
         {heroPanel()}
 

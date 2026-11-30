@@ -83,13 +83,16 @@ const Offer = ({
   );
 };
 
-/** Leaving the card returns to tonight's screening, or to Settings when there is none. */
-const leave = (): void => {
-  focusFirst("hero-play", "library-settings");
-};
+/**
+ * Offers to add harakiri to the game launcher, once, until the owner adds it or says Not now.
+ * Leaving the card focuses the first of `leaveTo` that is mounted: tonight's screening, or
+ * Settings when there is none.
+ */
+export const LauncherCard = ({ leaveTo }: { readonly leaveTo: readonly string[] }) => {
+  const leave = (): void => {
+    focusFirst(...leaveTo);
+  };
 
-/** Offers to add harakiri to the game launcher, once, until the owner adds it or says Not now. */
-export const LauncherCard = () => {
   const { data: status } = useQuery(launcherStatusQuery);
   const add = useAddToLauncher();
   const adding = useAddingToLauncher();

@@ -64,7 +64,7 @@ const Library = ({ launcher = false }: { readonly launcher?: boolean }) => {
             A film
           </QuietAction>
         </div>
-        {launcher ? <LauncherCard /> : null}
+        {launcher ? <LauncherCard leaveTo={["hero-play"]} /> : null}
         {exitSheet}
       </main>
     </FocusContext.Provider>
