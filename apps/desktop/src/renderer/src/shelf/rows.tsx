@@ -236,6 +236,8 @@ export type StackRow =
       readonly name: string;
       readonly entries: readonly Entry[];
       readonly preset: RowPreset;
+      /** The card the row mounts scrolled to: the one a return lands on (`useArrival`). */
+      readonly startIndex?: number;
     }
   | { readonly id: string; readonly name: string; readonly people: readonly Person[] };
 
@@ -335,6 +337,7 @@ const RowStackView = ({
               server={server}
               onFocusEntry={onFocusEntry}
               onPressEntry={onPressEntry}
+              startIndex={row.startIndex}
             />
           )}
         </section>

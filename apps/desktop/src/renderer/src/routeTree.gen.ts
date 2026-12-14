@@ -13,9 +13,15 @@ import { Route as IndexRouteImport } from "./routes/index";
 import { Route as SignedInRouteImport } from "./routes/_signedIn";
 import { Route as OnboardingRouteImport } from "./routes/onboarding";
 import { Route as SignedInLibraryRouteImport } from "./routes/_signedIn/library";
+import { Route as SignedInNextRouteImport } from "./routes/_signedIn/next";
 import { Route as SignedInSettingsRouteImport } from "./routes/_signedIn/settings";
+import { Route as SignedInNextLibraryRouteImport } from "./routes/_signedIn/next/library";
+import { Route as SignedInNextMoviesRouteImport } from "./routes/_signedIn/next/movies";
+import { Route as SignedInNextSearchRouteImport } from "./routes/_signedIn/next/search";
+import { Route as SignedInNextShowsRouteImport } from "./routes/_signedIn/next/shows";
 import { Route as SignedInScreeningIdRouteImport } from "./routes/_signedIn/screening.$id";
 import { Route as SignedInTitleIdRouteImport } from "./routes/_signedIn/title.$id";
+import { Route as SignedInNextTitleIdRouteImport } from "./routes/_signedIn/next/title.$id";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -36,10 +42,35 @@ const SignedInLibraryRoute = SignedInLibraryRouteImport.update({
   path: "/library",
   getParentRoute: () => SignedInRoute,
 } as any);
+const SignedInNextRoute = SignedInNextRouteImport.update({
+  id: "/next",
+  path: "/next",
+  getParentRoute: () => SignedInRoute,
+} as any);
 const SignedInSettingsRoute = SignedInSettingsRouteImport.update({
   id: "/settings",
   path: "/settings",
   getParentRoute: () => SignedInRoute,
+} as any);
+const SignedInNextLibraryRoute = SignedInNextLibraryRouteImport.update({
+  id: "/library",
+  path: "/library",
+  getParentRoute: () => SignedInNextRoute,
+} as any);
+const SignedInNextMoviesRoute = SignedInNextMoviesRouteImport.update({
+  id: "/movies",
+  path: "/movies",
+  getParentRoute: () => SignedInNextRoute,
+} as any);
+const SignedInNextSearchRoute = SignedInNextSearchRouteImport.update({
+  id: "/search",
+  path: "/search",
+  getParentRoute: () => SignedInNextRoute,
+} as any);
+const SignedInNextShowsRoute = SignedInNextShowsRouteImport.update({
+  id: "/shows",
+  path: "/shows",
+  getParentRoute: () => SignedInNextRoute,
 } as any);
 const SignedInScreeningIdRoute = SignedInScreeningIdRouteImport.update({
   id: "/screening/$id",
@@ -51,22 +82,39 @@ const SignedInTitleIdRoute = SignedInTitleIdRouteImport.update({
   path: "/title/$id",
   getParentRoute: () => SignedInRoute,
 } as any);
+const SignedInNextTitleIdRoute = SignedInNextTitleIdRouteImport.update({
+  id: "/title/$id",
+  path: "/title/$id",
+  getParentRoute: () => SignedInNextRoute,
+} as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
   "/onboarding": typeof OnboardingRoute;
   "/library": typeof SignedInLibraryRoute;
+  "/next": typeof SignedInNextRouteWithChildren;
   "/settings": typeof SignedInSettingsRoute;
+  "/next/library": typeof SignedInNextLibraryRoute;
+  "/next/movies": typeof SignedInNextMoviesRoute;
+  "/next/search": typeof SignedInNextSearchRoute;
+  "/next/shows": typeof SignedInNextShowsRoute;
   "/screening/$id": typeof SignedInScreeningIdRoute;
   "/title/$id": typeof SignedInTitleIdRoute;
+  "/next/title/$id": typeof SignedInNextTitleIdRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
   "/onboarding": typeof OnboardingRoute;
   "/library": typeof SignedInLibraryRoute;
+  "/next": typeof SignedInNextRouteWithChildren;
   "/settings": typeof SignedInSettingsRoute;
+  "/next/library": typeof SignedInNextLibraryRoute;
+  "/next/movies": typeof SignedInNextMoviesRoute;
+  "/next/search": typeof SignedInNextSearchRoute;
+  "/next/shows": typeof SignedInNextShowsRoute;
   "/screening/$id": typeof SignedInScreeningIdRoute;
   "/title/$id": typeof SignedInTitleIdRoute;
+  "/next/title/$id": typeof SignedInNextTitleIdRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -74,9 +122,15 @@ export interface FileRoutesById {
   "/_signedIn": typeof SignedInRouteWithChildren;
   "/onboarding": typeof OnboardingRoute;
   "/_signedIn/library": typeof SignedInLibraryRoute;
+  "/_signedIn/next": typeof SignedInNextRouteWithChildren;
   "/_signedIn/settings": typeof SignedInSettingsRoute;
+  "/_signedIn/next/library": typeof SignedInNextLibraryRoute;
+  "/_signedIn/next/movies": typeof SignedInNextMoviesRoute;
+  "/_signedIn/next/search": typeof SignedInNextSearchRoute;
+  "/_signedIn/next/shows": typeof SignedInNextShowsRoute;
   "/_signedIn/screening/$id": typeof SignedInScreeningIdRoute;
   "/_signedIn/title/$id": typeof SignedInTitleIdRoute;
+  "/_signedIn/next/title/$id": typeof SignedInNextTitleIdRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
@@ -84,26 +138,44 @@ export interface FileRouteTypes {
     | "/"
     | "/onboarding"
     | "/library"
+    | "/next"
     | "/settings"
+    | "/next/library"
+    | "/next/movies"
+    | "/next/search"
+    | "/next/shows"
     | "/screening/$id"
-    | "/title/$id";
+    | "/title/$id"
+    | "/next/title/$id";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
     | "/onboarding"
     | "/library"
+    | "/next"
     | "/settings"
+    | "/next/library"
+    | "/next/movies"
+    | "/next/search"
+    | "/next/shows"
     | "/screening/$id"
-    | "/title/$id";
+    | "/title/$id"
+    | "/next/title/$id";
   id:
     | "__root__"
     | "/"
     | "/_signedIn"
     | "/onboarding"
     | "/_signedIn/library"
+    | "/_signedIn/next"
     | "/_signedIn/settings"
+    | "/_signedIn/next/library"
+    | "/_signedIn/next/movies"
+    | "/_signedIn/next/search"
+    | "/_signedIn/next/shows"
     | "/_signedIn/screening/$id"
-    | "/_signedIn/title/$id";
+    | "/_signedIn/title/$id"
+    | "/_signedIn/next/title/$id";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -142,12 +214,47 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SignedInLibraryRouteImport;
       parentRoute: typeof SignedInRoute;
     };
+    "/_signedIn/next": {
+      id: "/_signedIn/next";
+      path: "/next";
+      fullPath: "/next";
+      preLoaderRoute: typeof SignedInNextRouteImport;
+      parentRoute: typeof SignedInRoute;
+    };
     "/_signedIn/settings": {
       id: "/_signedIn/settings";
       path: "/settings";
       fullPath: "/settings";
       preLoaderRoute: typeof SignedInSettingsRouteImport;
       parentRoute: typeof SignedInRoute;
+    };
+    "/_signedIn/next/library": {
+      id: "/_signedIn/next/library";
+      path: "/library";
+      fullPath: "/next/library";
+      preLoaderRoute: typeof SignedInNextLibraryRouteImport;
+      parentRoute: typeof SignedInNextRoute;
+    };
+    "/_signedIn/next/movies": {
+      id: "/_signedIn/next/movies";
+      path: "/movies";
+      fullPath: "/next/movies";
+      preLoaderRoute: typeof SignedInNextMoviesRouteImport;
+      parentRoute: typeof SignedInNextRoute;
+    };
+    "/_signedIn/next/search": {
+      id: "/_signedIn/next/search";
+      path: "/search";
+      fullPath: "/next/search";
+      preLoaderRoute: typeof SignedInNextSearchRouteImport;
+      parentRoute: typeof SignedInNextRoute;
+    };
+    "/_signedIn/next/shows": {
+      id: "/_signedIn/next/shows";
+      path: "/shows";
+      fullPath: "/next/shows";
+      preLoaderRoute: typeof SignedInNextShowsRouteImport;
+      parentRoute: typeof SignedInNextRoute;
     };
     "/_signedIn/screening/$id": {
       id: "/_signedIn/screening/$id";
@@ -163,11 +270,39 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SignedInTitleIdRouteImport;
       parentRoute: typeof SignedInRoute;
     };
+    "/_signedIn/next/title/$id": {
+      id: "/_signedIn/next/title/$id";
+      path: "/title/$id";
+      fullPath: "/next/title/$id";
+      preLoaderRoute: typeof SignedInNextTitleIdRouteImport;
+      parentRoute: typeof SignedInNextRoute;
+    };
   }
 }
 
+interface SignedInNextRouteChildren {
+  SignedInNextLibraryRoute: typeof SignedInNextLibraryRoute;
+  SignedInNextMoviesRoute: typeof SignedInNextMoviesRoute;
+  SignedInNextSearchRoute: typeof SignedInNextSearchRoute;
+  SignedInNextShowsRoute: typeof SignedInNextShowsRoute;
+  SignedInNextTitleIdRoute: typeof SignedInNextTitleIdRoute;
+}
+
+const SignedInNextRouteChildren: SignedInNextRouteChildren = {
+  SignedInNextLibraryRoute: SignedInNextLibraryRoute,
+  SignedInNextMoviesRoute: SignedInNextMoviesRoute,
+  SignedInNextSearchRoute: SignedInNextSearchRoute,
+  SignedInNextShowsRoute: SignedInNextShowsRoute,
+  SignedInNextTitleIdRoute: SignedInNextTitleIdRoute,
+};
+
+const SignedInNextRouteWithChildren = SignedInNextRoute._addFileChildren(
+  SignedInNextRouteChildren,
+);
+
 interface SignedInRouteChildren {
   SignedInLibraryRoute: typeof SignedInLibraryRoute;
+  SignedInNextRoute: typeof SignedInNextRouteWithChildren;
   SignedInSettingsRoute: typeof SignedInSettingsRoute;
   SignedInScreeningIdRoute: typeof SignedInScreeningIdRoute;
   SignedInTitleIdRoute: typeof SignedInTitleIdRoute;
@@ -175,6 +310,7 @@ interface SignedInRouteChildren {
 
 const SignedInRouteChildren: SignedInRouteChildren = {
   SignedInLibraryRoute: SignedInLibraryRoute,
+  SignedInNextRoute: SignedInNextRouteWithChildren,
   SignedInSettingsRoute: SignedInSettingsRoute,
   SignedInScreeningIdRoute: SignedInScreeningIdRoute,
   SignedInTitleIdRoute: SignedInTitleIdRoute,

@@ -1,0 +1,142 @@
+import { ItemId } from "@harakiri/jellyfin";
+import { getCurrentFocusKey } from "@noriginmedia/norigin-spatial-navigation";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { page, userEvent } from "vitest/browser";
+
+import { rawItemQuery } from "../data/queries";
+import { idOf, rawFilm } from "../test/items";
+import { startSpatial, stopSpatial } from "../test/spatial";
+import { renderStage } from "../test/stage";
+import { focusFirst } from "../ui/focus";
+import { detailsKey } from "./destinations";
+
+const filmId = ItemId.parse("0123456789abcdef0123456789abcdef");
+
+describe("the stage layout", () => {
+  beforeEach(startSpatial);
+  afterEach(stopSpatial);
+
+  it("draws the top line with Home as the page you are on", async () => {
+    await renderStage({ at: "/next/library" });
+
+    const nav = page.getByRole("navigation", { name: "Destinations" });
+    await expect.element(nav).toBeVisible();
+
+    const names = nav
+      .getByRole("button")
+      .elements()
+      .map((button) => button.getAttribute("aria-label") ?? button.textContent);
+
+    expect(names).toStrictEqual(["Movies", "Search", "Shows"]);
+    await expect
+      .element(page.getByRole("button", { name: "Home" }))
+      .toHaveAttribute("aria-current", "page");
+  });
+
+  it("replaces the destination when one is picked on the top line", async () => {
+    const { router } = await renderStage({ at: "/next/library" });
+    const { length } = router.history;
+
+    await expect.poll(() => focusFirst("a-dest-movies")).toBe(true);
+    await userEvent.keyboard("{Enter}");
+
+    await expect.poll(() => router.state.location.pathname).toBe("/next/movies");
+    expect(router.history).toHaveLength(length);
+    await expect
+      .element(page.getByRole("button", { name: "Movies" }))
+      .toHaveAttribute("aria-current", "page");
+  });
+
+  it("goes Home from another destination's top line, onto the crane", async () => {
+    const { router } = await renderStage({ at: "/next/movies" });
+
+    await expect.poll(() => focusFirst("a-dest-movies")).toBe(true);
+    await userEvent.keyboard("{Escape}");
+
+    await expect.poll(() => router.state.location.pathname).toBe("/next/library");
+    await expect.poll(getCurrentFocusKey).toBe("a-dest-home");
+  });
+
+  it("leaves a deep-linked title page for the destination it came from", async () => {
+    const { router } = await renderStage({
+      at: `/next/title/${filmId}?from=shows`,
+      seed: (queryClient, ctx) => {
+        queryClient.setQueryData(rawItemQuery(ctx, filmId).queryKey, {
+          Id: filmId,
+          Name: "Film 1",
+          Type: "Movie",
+        });
+      },
+    });
+
+    await expect.element(page.getByRole("heading", { name: "Film" })).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "Shows" }))
+      .toHaveAttribute("aria-current", "page");
+    await userEvent.keyboard("{Escape}");
+
+    await expect.poll(() => router.state.location.pathname).toBe("/next/shows");
+    await expect.poll(getCurrentFocusKey).toBe("a-dest-shows");
+  });
+
+  it("returns to the focus Home was left on when a screening ends", async () => {
+    const film = rawFilm(1);
+    const id = idOf(film);
+
+    const { router } = await renderStage({
+      at: "/next/library",
+      seed: (queryClient, ctx) => {
+        queryClient.setQueryData(rawItemQuery(ctx, id).queryKey, film);
+      },
+    });
+
+    await expect.poll(() => focusFirst(detailsKey)).toBe(true);
+    await router.navigate({ to: "/screening/$id", params: { id }, search: { start: 0 } });
+    expect(router.state.location.pathname).toBe(`/screening/${id}`);
+
+    router.history.back();
+
+    await expect.poll(() => router.state.location.pathname).toBe("/next/library");
+    await expect.poll(getCurrentFocusKey).toBe(detailsKey);
+  });
+
+  it("asks to leave from Home's top line, and Stay goes back to it", async () => {
+    await renderStage({ at: "/next/library" });
+
+    await expect.poll(() => focusFirst("a-dest-home")).toBe(true);
+    await userEvent.keyboard("{Escape}");
+
+    await expect
+      .element(page.getByRole("region", { name: "Leave harakiri?", exact: true }))
+      .toBeVisible();
+    await expect.poll(getCurrentFocusKey).toBe("exit-stay");
+
+    await userEvent.keyboard("{Escape}");
+
+    await expect
+      .element(page.getByRole("region", { name: "Leave harakiri?", exact: true }))
+      .not.toBeInTheDocument();
+    await expect.poll(getCurrentFocusKey).toBe("a-dest-home");
+  });
+
+  it("opens Settings on Menu, pushed", async () => {
+    const { router } = await renderStage({ at: "/next/library" });
+    const { length } = router.history;
+
+    await expect.poll(() => focusFirst("a-play")).toBe(true);
+    await userEvent.keyboard("{ContextMenu}");
+
+    await expect.poll(() => router.state.location.pathname).toBe("/settings");
+    expect(router.history).toHaveLength(length + 1);
+  });
+
+  it("records a request nothing seeded, and rejects it", async () => {
+    const { requests } = await renderStage({ at: `/next/title/${filmId}?from=home` });
+
+    await expect
+      .poll(() => requests)
+      .toStrictEqual([
+        `http://jellyfin.invalid/Items/${filmId}?userId=fedcba9876543210fedcba9876543210`,
+      ]);
+  });
+});
