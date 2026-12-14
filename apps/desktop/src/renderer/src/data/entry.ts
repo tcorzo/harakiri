@@ -47,6 +47,8 @@ export interface Entry {
   readonly id: ItemId;
   readonly kind: EntryKind;
   readonly title: string;
+  /** The title in its own language (an anime's Japanese name, say); null where it is the title. */
+  readonly originalTitle: string | null;
   readonly year: number | null;
   readonly minutes: number | null;
   readonly overview: string | null;
@@ -92,14 +94,21 @@ const minutesOf = (ticks: number | null | undefined): number | null =>
 const progressOf = (percent: number | null): number | null =>
   percent !== null && percent > 0 && percent < 100 ? percent / 100 : null;
 
-const seriesOf = (item: BaseItemDto): Entry["series"] =>
+const originalTitleOf = (item: BaseItemDto): string | null => {
+  const original = item.OriginalTitle?.trim() ?? "";
+
+  return original === "" || original === item.Name ? null : original;
+};
+
+// A season's own number is its IndexNumber; an episode's season is its ParentIndexNumber.
+const seriesOf = (item: BaseItemDto, kind: EntryKind): Entry["series"] =>
   item.SeriesId === undefined || item.SeriesId === null
     ? null
     : {
         id: asId(item.SeriesId),
         name: item.SeriesName ?? "",
-        season: item.ParentIndexNumber ?? null,
-        episode: item.IndexNumber ?? null,
+        season: (kind === "Season" ? item.IndexNumber : item.ParentIndexNumber) ?? null,
+        episode: kind === "Season" ? null : (item.IndexNumber ?? null),
       };
 
 const artworkOf = (item: BaseItemDto, id: ItemId, kind: EntryKind) => {
@@ -133,13 +142,14 @@ export const toEntry = (item: BaseItemDto): Entry => {
     id,
     kind,
     title: item.Name ?? "Untitled",
+    originalTitle: originalTitleOf(item),
     year: item.ProductionYear ?? null,
     minutes: minutesOf(item.RunTimeTicks),
     overview: item.Overview ?? null,
     played: user?.Played ?? false,
     positionTicks: user?.PlaybackPositionTicks ?? 0,
     progress: progressOf(percent),
-    series: seriesOf(item),
+    series: seriesOf(item, kind),
     unplayedCount: user?.UnplayedItemCount ?? null,
     ...artworkOf(item, id, kind),
     fidelity: classifyFidelity(item.MediaSources?.[0]),

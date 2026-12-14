@@ -66,6 +66,37 @@ describe("entry", () => {
     });
   });
 
+  it("an original title is kept only where it differs from the title", () => {
+    const film: BaseItemDto = {
+      Id: "0123456789abcdef0123456789abcdef",
+      Type: "Movie",
+      Name: "Film",
+    };
+
+    expect(toEntry({ ...film, OriginalTitle: " Eiga " }).originalTitle).toBe("Eiga");
+    expect(toEntry({ ...film, OriginalTitle: "Film" }).originalTitle).toBeNull();
+    expect(toEntry({ ...film, OriginalTitle: "" }).originalTitle).toBeNull();
+    expect(toEntry(film).originalTitle).toBeNull();
+  });
+
+  it("a season is numbered by its own index, and is no episode", () => {
+    const season = toEntry({
+      Id: "0123456789abcdef0123456789abcdef",
+      Type: "Season",
+      Name: "Season 3",
+      IndexNumber: 3,
+      SeriesId: "fedcba9876543210fedcba9876543210",
+      SeriesName: "Show",
+    });
+
+    expect(season.series).toStrictEqual({
+      id: "fedcba9876543210fedcba9876543210",
+      name: "Show",
+      season: 3,
+      episode: null,
+    });
+  });
+
   it("a server type the programme does not know is not taken for a film", () => {
     expect([kindOf("Movie"), kindOf("Episode"), kindOf("BoxSet"), kindOf(undefined)]).toStrictEqual(
       ["Movie", "Episode", "Other", "Other"]

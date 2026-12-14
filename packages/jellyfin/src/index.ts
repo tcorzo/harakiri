@@ -35,18 +35,31 @@ export {
 export { imageUrl, type ImageSize } from "./image-url";
 
 export {
+  bySortName,
+  continueWatchingQuery,
+  creditsQuery,
   episodesQuery,
+  filmsQuery,
   heroQuery,
   itemQuery,
   latestQuery,
   libraryRootKey,
+  mergeContinue,
   nextUpQuery,
+  orderSeasons,
+  ownEpisodes,
   publicUsersQuery,
   resumeQuery,
+  searchQuery,
+  seasonEpisodesQuery,
   seasonsQuery,
   sectionsQuery,
   serverInfoQuery,
+  seriesNextUpQuery,
+  showQuery,
+  showsQuery,
   type LibraryContext,
+  type PersonHit,
   type ProgrammeSection,
 } from "./library";
 
