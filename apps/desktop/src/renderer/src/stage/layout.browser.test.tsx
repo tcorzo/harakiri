@@ -1,9 +1,18 @@
 import { ItemId } from "@harakiri/jellyfin";
 import { getCurrentFocusKey } from "@noriginmedia/norigin-spatial-navigation";
+import type { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import { rawItemQuery } from "../data/queries";
+import {
+  continueWatchingQuery,
+  featuredQuery,
+  filmsQuery,
+  rawItemQuery,
+  recentQuery,
+  showsQuery,
+} from "../data/queries";
+import type { SignedIn } from "../data/session";
 import { idOf, rawFilm } from "../test/items";
 import { startSpatial, stopSpatial } from "../test/spatial";
 import { renderStage } from "../test/stage";
@@ -12,12 +21,21 @@ import { detailsKey } from "./destinations";
 
 const filmId = ItemId.parse("0123456789abcdef0123456789abcdef");
 
+/** Home with one film on its stage and no rows, so its Play and Details are there to land on. */
+const seedHome = (queryClient: QueryClient, ctx: SignedIn): void => {
+  queryClient.setQueryData(featuredQuery(ctx).queryKey, [rawFilm(1)]);
+
+  for (const query of [continueWatchingQuery, recentQuery, showsQuery, filmsQuery]) {
+    queryClient.setQueryData(query(ctx).queryKey, []);
+  }
+};
+
 describe("the stage layout", () => {
   beforeEach(startSpatial);
   afterEach(stopSpatial);
 
   it("draws the top line with Home as the page you are on", async () => {
-    await renderStage({ at: "/next/library" });
+    await renderStage({ at: "/next/library", seed: seedHome });
 
     const nav = page.getByRole("navigation", { name: "Destinations" });
     await expect.element(nav).toBeVisible();
@@ -34,7 +52,7 @@ describe("the stage layout", () => {
   });
 
   it("replaces the destination when one is picked on the top line", async () => {
-    const { router } = await renderStage({ at: "/next/library" });
+    const { router } = await renderStage({ at: "/next/library", seed: seedHome });
     const { length } = router.history;
 
     await expect.poll(() => focusFirst("a-dest-movies")).toBe(true);
@@ -48,7 +66,7 @@ describe("the stage layout", () => {
   });
 
   it("goes Home from another destination's top line, onto the crane", async () => {
-    const { router } = await renderStage({ at: "/next/movies" });
+    const { router } = await renderStage({ at: "/next/movies", seed: seedHome });
 
     await expect.poll(() => focusFirst("a-dest-movies")).toBe(true);
     await userEvent.keyboard("{Escape}");
@@ -86,6 +104,7 @@ describe("the stage layout", () => {
     const { router } = await renderStage({
       at: "/next/library",
       seed: (queryClient, ctx) => {
+        seedHome(queryClient, ctx);
         queryClient.setQueryData(rawItemQuery(ctx, id).queryKey, film);
       },
     });
@@ -101,7 +120,7 @@ describe("the stage layout", () => {
   });
 
   it("asks to leave from Home's top line, and Stay goes back to it", async () => {
-    await renderStage({ at: "/next/library" });
+    await renderStage({ at: "/next/library", seed: seedHome });
 
     await expect.poll(() => focusFirst("a-dest-home")).toBe(true);
     await userEvent.keyboard("{Escape}");
@@ -120,7 +139,7 @@ describe("the stage layout", () => {
   });
 
   it("opens Settings on Menu, pushed", async () => {
-    const { router } = await renderStage({ at: "/next/library" });
+    const { router } = await renderStage({ at: "/next/library", seed: seedHome });
     const { length } = router.history;
 
     await expect.poll(() => focusFirst("a-play")).toBe(true);
