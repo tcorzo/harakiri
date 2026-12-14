@@ -411,11 +411,14 @@ export const Keyboard = ({
           disableButtonHold
           buttonTheme={[{ class: "hairline", buttons: "{enter}" }]}
           buttonAttributes={[
-            ...Object.entries(spoken).map(([button, name]) => ({
-              attribute: "aria-label",
-              value: name,
-              buttons: button,
-            })),
+            // A board with no submit key names none: an empty label is refused with a warning.
+            ...Object.entries(spoken)
+              .filter(([, name]) => name !== "")
+              .map(([button, name]) => ({
+                attribute: "aria-label",
+                value: name,
+                buttons: button,
+              })),
             {
               attribute: "aria-pressed",
               value: String(layer === "shift" || layer === "caps"),
