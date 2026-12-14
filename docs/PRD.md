@@ -73,20 +73,37 @@ Acceptance:
 
 ### Library gallery
 
-The library screen follows the direction contract: a festival programme for one.
+The library follows the direction contract: a festival programme for one. It has four destinations, Home (`/library`), Movies (`/movies`), Search (`/search`) and Shows (`/shows`), and a title page for each film and series (`/title/<id>`). A title is its logo image. Its name is set in type only where the library has no logo.
 
-- **Hero.** A full-bleed backdrop of a featured film with its logo or wide title, its programme notes, and Play focused. The hero advances through several films on a short hold, and a bar of one segment per film shows the hold and lets the d-pad choose a film. Focus re-lights the whole field.
-- **Continue Watching** follows the hero, with progress shown.
-- **Programme sections** follow: Next Up for series, Recently Added, and sections drawn from the library such as genres or collections.
-- **Title page.** A film page has programme notes, synopsis, cast, Play, and Resume when partly watched. Audio and subtitle choice live here or in the player. A series page leads to seasons and then episodes.
-- **Programme notes** state year, runtime, picture class, and sound class from the server's media streams, for example "1962 · 133 min · 4K Dolby Vision · TrueHD Atmos 7.1". They never read as a raw codec list.
+- **Top line.** One line runs across the top of every library screen. The crane at the left is Home. Movies, the search mark and Shows sit in the centre, in that order. The cog at the right opens Settings. The destination you are in reads in full paper, and the others are dim. Choosing a destination replaces the current one in history.
+- **Home.** On arrival a carousel of featured films holds the whole screen: the film's backdrop full bleed, its logo, its programme notes, and Play focused with Details beside it. The carousel shows 5 films, chosen at random from films with both a backdrop and a logo, HDR films first, in one order for the whole session. Each film holds the stage for 8 seconds, and a bar of one segment per film under the actions shows the hold. Down from Play reaches the bar at the film on stage, Left and Right put each film on stage, and Up returns to Play. A press within 800 ms of a change the owner did not make is ignored. Under reduced motion the carousel never advances on its own. With one film there is no bar. With no film for the carousel, the first film of the library takes the stage alone. With no film at all, the rows hold the screen and focus starts on the crane.
+- **Home rows.** Below the carousel, in this order: Continue Watching (stills with progress, resume points first and then next-up episodes), Recently Added, Shows and Movies (posters). A row with no entries is left out. When focus moves into the rows, the block over the backdrop lifts and names the focused card. Play on Home starts the film on stage from its resume point, and the film's title page follows the screening. Details opens the title page.
+- **Movies and Shows.** A grid of posters, seven to a line. The In progress shelf leads: films with a resume point on Movies, and on Shows each show that Continue Watching holds an episode of and that is not seen through. Then the All movies or All shows shelf lists every title A to Z, in the server's sort-name order. The focused title's logo, notes and overview stand above the grid. The grid moves one line at a time, and a line above the focused line fades out.
+- **The A to Z rail.** The rail runs # and then A to Z down the left margin. Left from the first column enters the rail at the focused title's letter. A letter under focus brings the line of its first title up and shows that title above the grid. Right or Select on a letter moves focus to that title. A letter with no titles is dim and takes no focus.
+- **Search.** A field ("Title, episode or name") with an on-screen keyboard. Results come as the owner types: harakiri asks the server once typing rests for 250 ms. The text lives in the location (`/search?q=`), replaced on every key, so a reload keeps it. The server matches the name and the original title. The results are rows of Shows, Movies, Episodes and People. An empty field asks nothing and says "Find a title". A term with no match says "Nothing in the library matches “x”.", and only once the answer for exactly that term is in. Choosing a person replaces the results with their credits, "Shows with <name>" and "Movies with <name>", or says "Nothing in the library with <name>." when the library has none.
+- **Film page.** The film's logo, one line of programme notes, the overview (three lines at most), and Play, or Resume when the film is begun, focused on arrival. Below Play is a line of quiet actions: From the start (for a film begun), Sound (only when the file offers a choice), and Subtitles. Sound and Subtitles each open a side sheet. The notes follow the sound chosen. Subtitles start on the file's default subtitle, or on Off when the file has none that harakiri offers.
+- **Series page.** The series' logo, one line with its original title and first year, the overview (two lines at most), and Play or Resume with the next episode's code, for example "Resume S7 E9", focused on arrival. Below Play is the season select. It opens a side sheet of seasons, with Specials last. Choosing a season shows its episodes and focuses its first unseen episode. The episode row opens on Next up. Each episode is a still with its number in the season, its name, a progress rule when begun, and a seen mark. When the series is seen through, Play offers the first episode again. An episode opened anywhere else, from Continue Watching or Search, opens its series page on that episode's still, in its season.
+- **Programme notes** state year, runtime, picture class, and sound class from the server's media streams, for example 1962, 133 min, 4K Dolby Vision and TrueHD Atmos 7.1, set as one spaced line of facts. They never read as a raw codec list.
+- **Back and Menu.** Back climbs one step at a time:
+  - On a title page, Back returns to the card that opened it.
+  - On a title page with nothing behind it (a deep link or a cold start), Back goes to its `from` destination.
+  - On a person's credits in Search, Back returns to the results with that person focused.
+  - On Home, Back goes to Play, then to the crane. On another destination, Back goes to that destination on the top line.
+  - On the top line of another destination, Back goes Home. On Home's top line, Back opens the exit sheet ("Leave harakiri?", Stay focused).
+  - Menu opens Settings from any library screen.
 
 Acceptance:
 
 - From launch, the owner can reach and play any film or episode with the d-pad alone.
-- Focus movement shows no visible lag. Rows virtualize, and images load at the size shown.
-- Reduced motion stops the hero from advancing on its own and removes non-essential transitions.
+- Focus movement shows no visible lag. Rows and grids virtualize, and images load at the size shown.
+- Reduced motion stops the carousel from advancing on its own and removes non-essential transitions.
 - Every interactive element shows focus without relying on colour alone.
+- Back from a title page lands on the card that opened it, also deep in a long row or grid. When that card has left its row, as a film played to the end leaves Continue Watching, Back lands on Play on Home and on the first card on Movies and Shows, and the d-pad still moves.
+- Back from a title page opened by a deep link or a cold start lands on its `from` destination, never outside the app.
+- Back after a screening started on a title page lands on the action or the still that started it.
+- With one featured film, Home shows no bar. A row with no entries is left out. Movies or Shows with no titles keeps focus on the top line, and Down does nothing.
+- Search text with spaces, accents and Japanese survives a reload of `/search?q=`. An empty `q` shows no results and asks the server nothing.
+- A finished screening refreshes Continue Watching, the series' Next up and episodes, and the Movies and Shows grids.
 
 ### Player
 
@@ -148,7 +165,7 @@ No part of the harness needs an HDR TV or an AV receiver. Real-library fixtures 
 End-to-end tests drive the built Electron app with Playwright under a nested headless KWin, so they never touch the owner's desktop. By default they run against a real Jellyfin 12.4 container that serves the generated corpus. The suite starts it with podman, bootstraps it, waits for its scan, and leaves it running for the next run. Each checkout runs its own, so several checkouts can run the suite at once. Most specs run inside a KVM microVM guest (`dev/vm`), and the few that need the host's network run on the host, so a fresh clone needs podman, `kwin_wayland` and a read-write `/dev/kvm`; the first run downloads the pinned image, the guest and its packages. Tests restore the user data they change and revoke the devices they sign in. `HARAKIRI_E2E_SERVER` runs the same suite against another Jellyfin, such as the owner's own. They cover:
 
 - onboarding from a fresh profile, including failure paths;
-- d-pad and emulated gamepad navigation through the hero, the rows, and the title pages;
+- d-pad and emulated gamepad navigation through the carousel, the rows, and the title pages;
 - the play handoff, with assertions on mpv's real state over IPC (file loaded, position advancing, pause, seek, track changes, stop);
 - progress and resume round-tripping through the server;
 - the input guard, so a gamepad press in player mode never reaches the renderer.
