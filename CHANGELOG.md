@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.2.0](https://github.com/tcorzo/harakiri/compare/v0.1.0...v0.2.0) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* **desktop:** /library, /movies, /shows, /search and /title/$id are the stage's screens; the old library and title screens are gone.
+
+### Features
+
+* **desktop:** add the stage: top line, one route per screen, Returns and one Back ([#63](https://github.com/tcorzo/harakiri/issues/63)) ([8f568f2](https://github.com/tcorzo/harakiri/commit/8f568f2fec95363337fe6bcca9cf0dbbce522226))
+* **desktop:** add the stage's cards, rows, marks and Dock focus ([#62](https://github.com/tcorzo/harakiri/issues/62)) ([d02aa47](https://github.com/tcorzo/harakiri/commit/d02aa474791733f3409e43b5cb0915ac8fa3d161))
+* **desktop:** bring impeccable's live mode into the dev server ([#52](https://github.com/tcorzo/harakiri/issues/52)) ([64b9f42](https://github.com/tcorzo/harakiri/commit/64b9f42b3a812e6e6c918b1915de7b200e677a8e))
+* **desktop:** build Home on the stage ([#64](https://github.com/tcorzo/harakiri/issues/64)) ([20ba851](https://github.com/tcorzo/harakiri/commit/20ba851a901b676666e0771b6158b9125732682d))
+* **desktop:** build Search with people and credits ([#66](https://github.com/tcorzo/harakiri/issues/66)) ([9c670e6](https://github.com/tcorzo/harakiri/commit/9c670e663b54f8b2efcb86b60316043c6294a1e6))
+* **desktop:** build the film page with tracks, From the start and fidelity notes ([#67](https://github.com/tcorzo/harakiri/issues/67)) ([43ae37d](https://github.com/tcorzo/harakiri/commit/43ae37dbed34a460b6af26f4fa22e66fe9310185))
+* **desktop:** build the Movies and Shows grids with the A to Z rail ([#65](https://github.com/tcorzo/harakiri/issues/65)) ([669fcf0](https://github.com/tcorzo/harakiri/commit/669fcf0cc54ebc484aeae2eb166d3ebd7c7e709c))
+* **desktop:** build the series page with the season sheet ([#68](https://github.com/tcorzo/harakiri/issues/68)) ([97559ea](https://github.com/tcorzo/harakiri/commit/97559ea81e662621becb21ff3da9d3290db733f1))
+* **desktop:** make the stage the library: Home, Movies, Shows, Search and title pages ([#70](https://github.com/tcorzo/harakiri/issues/70)) ([bcc5e90](https://github.com/tcorzo/harakiri/commit/bcc5e90edf4823d41612aec3c46ea73f1a13ccee))
+* **desktop:** quit harakiri from the gamepad ([#55](https://github.com/tcorzo/harakiri/issues/55)) ([39b8673](https://github.com/tcorzo/harakiri/commit/39b8673e596b9f14c3ddcb96ce62d4cc766769ab))
+* **desktop:** rework the library into a full-screen stage with picture-only film cards ([#53](https://github.com/tcorzo/harakiri/issues/53)) ([4ff2866](https://github.com/tcorzo/harakiri/commit/4ff28665bbcbe891c581d98e6472d009847a1098))
+* **desktop:** run the renderer in a plain browser on the dev server ([#50](https://github.com/tcorzo/harakiri/issues/50)) ([4434280](https://github.com/tcorzo/harakiri/commit/4434280a8c3b450862f901659a670c403882d01b))
+* **jellyfin:** add the stage's queries: films, shows, search, credits, seasons and Continue Watching ([#61](https://github.com/tcorzo/harakiri/issues/61)) ([cdeef63](https://github.com/tcorzo/harakiri/commit/cdeef636b5f2d2eb6b4861cfc84011eeea991c97))
+
+
+### Bug Fixes
+
+* **ci:** give typecheck 4G, so tsc is not killed on a 4-core runner ([#47](https://github.com/tcorzo/harakiri/issues/47)) ([1c4c16e](https://github.com/tcorzo/harakiri/commit/1c4c16e9d51355953acef1b9d99137a81bf096ec))
+* **ci:** leave release-please's changelog and manifest out of the format check ([#51](https://github.com/tcorzo/harakiri/issues/51)) ([0c42fcc](https://github.com/tcorzo/harakiri/commit/0c42fcc88d80213f203846231da788c972c911a5))
+* **desktop:** hold focus on screen, keep every typed key, and step the rail one letter ([#72](https://github.com/tcorzo/harakiri/issues/72)) ([8ae8b45](https://github.com/tcorzo/harakiri/commit/8ae8b4558a6336f927488173f45a711bf4f08526))
+* **mpv:** copy the real build in the release-check tests, never a link to it ([#59](https://github.com/tcorzo/harakiri/issues/59)) ([0206d03](https://github.com/tcorzo/harakiri/commit/0206d0392f62c33de1b8033bf06fdbdcbc550d4b))
+
 ## [0.1.0](https://github.com/tcorzo/harakiri/compare/v0.1.0...v0.1.0) (2026-11-23)
 
 
