@@ -1,7 +1,15 @@
 import type { ServerUrl } from "@harakiri/jellyfin";
 
-import type { Entry } from "../data/entry";
-import { titleLogoUrl } from "../library/stage";
+import { imageUrl } from "../data/entry";
+import type { Entry, ImageRef } from "../data/entry";
+
+/** The title logo's URL, sized for the stage (larger while the hero holds it) or for a page. */
+const titleLogoUrl = (server: ServerUrl, logo: ImageRef, staged: boolean): string =>
+  imageUrl(
+    server,
+    logo,
+    (staged ? 0.43 : 0.33) * window.innerWidth * (window.devicePixelRatio || 1)
+  );
 
 /**
  * How large the title is set:

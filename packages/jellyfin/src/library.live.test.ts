@@ -3,22 +3,19 @@ import { QueryClient } from "@tanstack/react-query";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { corpusEntry, loadCorpus, matchCorpus } from "./contract/corpus";
-import type { Corpus, CorpusMatch } from "./contract/corpus";
+import type { CorpusMatch } from "./contract/corpus";
 import { libraryItems } from "./contract/server";
 import type { LibraryItem } from "./contract/server";
 import { classifyFidelity } from "./fidelity";
 import { DeviceId, ItemId, ServerUrl } from "./ids";
 import {
-  episodesQuery,
   heroQuery,
   itemQuery,
   latestQuery,
-  nextUpQuery,
   publicUsersQuery,
-  resumeQuery,
-  seasonsQuery,
-  sectionsQuery,
+  seasonEpisodesQuery,
   serverInfoQuery,
+  showSeasonsQuery,
 } from "./library";
 import type { LibraryContext } from "./library";
 import {
@@ -58,26 +55,6 @@ if (!reachable) {
 }
 
 const catalog = await loadCorpus();
-
-/** Genre sections as sectionsQuery must build them from the corpus NFOs: largest first, then by name. */
-const corpusSections = (present: Corpus["entries"]) => {
-  const series = new Set(
-    present.flatMap((entry) => (entry.kind === "episode" ? [entry.series] : []))
-  );
-
-  const genres = [
-    ...present.flatMap((entry) => (entry.kind === "movie" ? entry.meta.genres : [])),
-    ...[...series].flatMap((name) => catalog.series[name]?.genres ?? []),
-  ];
-
-  const counts = Map.groupBy(genres, (genre) => genre);
-
-  return [...counts]
-    .map(([genre, all]) => [genre, all.length] as const)
-    .toSorted(([a, left], [b, right]) => right - left || a.localeCompare(b))
-    .slice(0, 6)
-    .map(([genre, count]) => [genre, Math.min(count, 20)] as const);
-};
 
 const fresh = () => new QueryClient();
 
@@ -186,16 +163,6 @@ describe(`the Jellyfin at ${server}`, () => {
     ).toStrictEqual([]);
   });
 
-  it("resumeQuery: every item is partly watched", async () => {
-    const items = await fresh().query(resumeQuery(ctx));
-    expect(items.every((item) => (item.UserData?.PlaybackPositionTicks ?? 0) > 0)).toBe(true);
-  });
-
-  it("nextUpQuery: every item is an episode", async () => {
-    const items = await fresh().query(nextUpQuery(ctx));
-    expect(items.filter((item) => item.Type !== "Episode")).toStrictEqual([]);
-  });
-
   it("latestQuery: films and shows, a row of at most sixteen", async () => {
     const items = await fresh().query(latestQuery(ctx));
 
@@ -210,20 +177,6 @@ describe(`the Jellyfin at ${server}`, () => {
     expect(items.filter((item) => item.Type !== "Movie" && item.Type !== "Series")).toStrictEqual(
       []
     );
-  });
-
-  it("sectionsQuery: at most six genre sections, largest first, at most twenty items each", async () => {
-    const sections = await fresh().query(sectionsQuery(ctx));
-    const genreCounts = sections.map((section) => [section.title, section.items.length] as const);
-    expect(genreCounts).toStrictEqual(corpus ? corpusSections(corpus.present) : genreCounts);
-    expect(sections.length).toBeLessThanOrEqual(6);
-
-    for (const section of sections) {
-      expect(section.items.length).toBeLessThanOrEqual(20);
-      expect(
-        section.items.filter((item) => item.Genres?.includes(section.title) !== true)
-      ).toStrictEqual([]);
-    }
   });
 
   it("itemQuery: a Dolby Vision film with its media source and overview", async () => {
@@ -249,7 +202,7 @@ describe(`the Jellyfin at ${server}`, () => {
     });
   });
 
-  it("seasonsQuery and episodesQuery: an episode's season lists it", async () => {
+  it("showSeasonsQuery and seasonEpisodesQuery: an episode's season lists it", async () => {
     const picked = pick(
       "dv-p5-hevc-episode",
       () => library.find((i) => i.type === "Episode"),
@@ -258,11 +211,15 @@ describe(`the Jellyfin at ${server}`, () => {
 
     const episode = await fresh().query(itemQuery(ctx, picked.id));
     const seriesId = ItemId.parse(episode.SeriesId);
-    const seasons = await fresh().query(seasonsQuery(ctx, seriesId));
-    expect(seasons.map((season) => season.Id)).toContain(episode.SeasonId);
+    const seasons = await fresh().query(showSeasonsQuery(ctx, seriesId));
+    const season = seasons.find((s) => s.Id === episode.SeasonId);
+    expect(season?.Id).toBe(episode.SeasonId);
 
     const episodes = await fresh().query(
-      episodesQuery(ctx, seriesId, ItemId.parse(episode.SeasonId))
+      seasonEpisodesQuery(ctx, seriesId, {
+        id: ItemId.parse(episode.SeasonId),
+        number: season?.IndexNumber ?? null,
+      })
     );
 
     expect(episodes.map((item) => item.Id)).toContain(picked.id);

@@ -261,22 +261,13 @@ export const programmeNotes = (
   return facts;
 };
 
+/** An episode's code, "S7 E9": unpadded, since it is read across the room. */
 export const episodeCode = (entry: Entry): string | null => {
   const s = entry.series;
 
-  if (s === null || s.season === null || s.episode === null) {
-    return null;
-  }
-
-  return `S${String(s.season).padStart(2, "0")} E${String(s.episode).padStart(2, "0")}`;
-};
-
-export const minutesLeft = (entry: Entry): number | null => {
-  if (entry.progress === null || entry.minutes === null) {
-    return null;
-  }
-
-  return Math.max(1, Math.round(entry.minutes * (1 - entry.progress)));
+  return s === null || s.season === null || s.episode === null
+    ? null
+    : `S${s.season} E${s.episode}`;
 };
 
 /** An image at the width it is shown, in device pixels. */

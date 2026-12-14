@@ -32,29 +32,6 @@ export const rootRem = (): number => {
 /** Device pixels per rem; rem tracks the screen height, so images are requested at the size they are shown. */
 export const remPx = (): number => rootRem() * (window.devicePixelRatio || 1);
 
-/** A pen tick, as a festival-goer marks a film already seen in the printed guide. */
-export const SeenMark = ({ className = "" }: { readonly className?: string }) => (
-  <svg
-    viewBox="0 0 28 22"
-    aria-hidden="true"
-    className={`inline-block h-[0.85em] w-auto fill-none stroke-current ${className}`}
-  >
-    <path
-      d="M2.5 12.8c2.4 1.4 4.6 3.6 6.4 6.6C13 11.2 18.6 5.4 25.6 2.4"
-      strokeWidth="3.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
-
-/** A cog with square teeth, cut from the same square geometry as the other marks. */
-export const SettingsMark = ({ className = "" }: { readonly className?: string }) => (
-  <svg viewBox="0 0 24 24" aria-hidden="true" className={`shrink-0 fill-current ${className}`}>
-    <path d="M9.8 0.6h4.4v5.4h-4.4ZM18.51 2.38 21.62 5.49 17.8 9.31 14.69 6.2ZM23.4 9.8v4.4H18V9.8ZM21.62 18.51 18.51 21.62 14.69 17.8 17.8 14.69ZM14.2 23.4H9.8V18h4.4ZM5.49 21.62 2.38 18.51 6.2 14.69 9.31 17.8ZM0.6 14.2V9.8H6v4.4ZM2.38 5.49 5.49 2.38 9.31 6.2 6.2 9.31ZM12 3.6a8.4 8.4 0 1 1 0 16.8 8.4 8.4 0 1 1 0-16.8ZM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 1 0 0-6.8Z" />
-  </svg>
-);
-
 /** Each logo as a luminance mask (ink white, paper black), cropped to its ink, with its width over height. */
 const formatLogos: Record<FormatLogo, { readonly url: string; readonly aspect: number }> = {
   "dolby-vision": { url: dolbyVision, aspect: 6.833 },
@@ -113,11 +90,6 @@ export const NoteFactBody = ({ fact }: { readonly fact: NoteFact }) => {
   );
 };
 
-const stateWords: Record<MarkedState, string> = {
-  mapped: "mapped",
-  decoded: "decoded",
-};
-
 /**
  * Mapped is a half-filled square, decoded an outline: shape carries the state, not colour. A native
  * fact passes as it is and carries no mark at all.
@@ -127,45 +99,6 @@ export const StateMark = ({ state }: { readonly state: MarkedState }) => (
     <rect x="1" y="1" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="1.6" />
     {state === "mapped" ? <path d="M1 11 11 1v10Z" fill="currentColor" /> : null}
   </svg>
-);
-
-/** The programme notes as quiet half-strength ink badges; mapped and decoded facts lead with their mark. */
-export const ProgrammeNotes = ({
-  facts,
-  seen = false,
-  className = "",
-}: {
-  readonly facts: readonly NoteFact[];
-  readonly seen?: boolean;
-  readonly className?: string;
-}) => (
-  <p
-    className={`text-paper-dim stretch-condensed m-0 flex flex-wrap items-stretch gap-1.5 text-[1.25rem] font-[560] ${className}`}
-  >
-    {facts.map((fact) => (
-      <span
-        key={fact.text}
-        className="flex items-center gap-2 bg-[color-mix(in_oklch,var(--color-ink-raised)_55%,transparent)] px-[0.6rem] py-[0.2rem]"
-      >
-        {fact.state === undefined ? null : (
-          <span
-            className="hairline flex items-center border-r-2 pr-2"
-            title={stateWords[fact.state]}
-          >
-            <StateMark state={fact.state} />
-            <span className="sr-only">{stateWords[fact.state]}</span>
-          </span>
-        )}
-        <NoteFactBody fact={fact} />
-      </span>
-    ))}
-    {seen ? (
-      <span className="flex items-center bg-[color-mix(in_oklch,var(--color-ink-raised)_55%,transparent)] px-[0.6rem] py-[0.2rem]">
-        <SeenMark />
-        <span className="sr-only">Seen</span>
-      </span>
-    ) : null}
-  </p>
 );
 
 /**

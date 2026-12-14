@@ -1,23 +1,18 @@
 import {
   continueWatchingQuery as continueWatching,
   creditsQuery as credits,
-  episodesQuery as episodes,
   filmsQuery as films,
   heroQuery,
   itemQuery as item,
   latestQuery,
   libraryRootKey,
-  nextUpQuery,
-  resumeQuery,
   searchQuery as search,
   seasonEpisodesQuery as seasonEpisodes,
-  seasonsQuery as seasons,
-  sectionsQuery,
   seriesNextUpQuery as seriesNextUp,
   showSeasonsQuery as showSeasons,
   showsQuery as shows,
 } from "@harakiri/jellyfin";
-import type { ItemId, PersonHit, ProgrammeSection, SearchHits } from "@harakiri/jellyfin";
+import type { ItemId, PersonHit, SearchHits } from "@harakiri/jellyfin";
 import { getEpisodes } from "@harakiri/jellyfin/generated";
 import type { BaseItemDto } from "@harakiri/jellyfin/generated";
 import { queryOptions } from "@tanstack/react-query";
@@ -29,40 +24,16 @@ import type { SignedIn } from "./session";
 
 const entries = (items: readonly BaseItemDto[]): Entry[] => items.map(toEntry);
 
-export interface Section {
-  readonly id: string;
-  readonly title: string;
-  readonly entries: readonly Entry[];
-}
-
-const sections = (list: readonly ProgrammeSection[]): Section[] =>
-  list.map((s) => ({ id: s.id, title: s.title, entries: entries(s.items) }));
-
 export const featuredQuery = (ctx: SignedIn) =>
   queryOptions({ ...heroQuery(ctx), select: entries });
 
-export const continueQuery = (ctx: SignedIn) =>
-  queryOptions({ ...resumeQuery(ctx), select: entries });
-
-export const upNextQuery = (ctx: SignedIn) =>
-  queryOptions({ ...nextUpQuery(ctx), select: entries });
-
 export const recentQuery = (ctx: SignedIn) =>
   queryOptions({ ...latestQuery(ctx), select: entries });
-
-export const programmeQuery = (ctx: SignedIn) =>
-  queryOptions({ ...sectionsQuery(ctx), select: sections });
 
 const title = (raw: BaseItemDto) => ({ entry: toEntry(raw), item: raw });
 
 export const titleQuery = (ctx: SignedIn, id: ItemId) =>
   queryOptions({ ...item(ctx, id), select: title });
-
-export const seasonsQuery = (ctx: SignedIn, seriesId: ItemId) =>
-  queryOptions({ ...seasons(ctx, seriesId), select: entries });
-
-export const episodesQuery = (ctx: SignedIn, seriesId: ItemId, seasonId: ItemId) =>
-  queryOptions({ ...episodes(ctx, seriesId, seasonId), select: entries });
 
 export const filmsQuery = (ctx: SignedIn) => queryOptions({ ...films(ctx), select: entries });
 
@@ -149,8 +120,8 @@ export const nextEpisodeQuery = (ctx: SignedIn, seriesId: ItemId, episodeId: Ite
 
 /**
  * What a finished screening changed on the server: the item's resume point and played mark, the
- * rows and grids built from them, and for an episode its series' counts. The hero and the genre
- * sections stay as they are, so the library the owner returns to has not reshuffled.
+ * rows and grids built from them, and for an episode its series' counts. The carousel stays as it
+ * is, so the Home the owner returns to has not reshuffled.
  */
 export const playedKeys = (ctx: SignedIn, entry: Entry): readonly (readonly unknown[])[] => {
   const root = libraryRootKey(ctx);

@@ -2,7 +2,6 @@ import { getCurrentFocusKey, useFocusable } from "@noriginmedia/norigin-spatial-
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { restoreKeys } from "../library/lit";
 import { startSpatial, stopSpatial } from "../test/spatial";
 import { focusFirst } from "./focus";
 
@@ -24,21 +23,21 @@ describe("focus", () => {
     stopSpatial();
   });
 
-  it("a remembered card that is gone falls back to its row, found by id, not by position", async () => {
-    // Continue Watching lost the card the owner left, and a new row now sits above it.
+  it("a remembered card that is gone falls back to the first key that is mounted, in order", async () => {
+    // Recently Added lost the card the owner left, and Continue Watching now sits above it.
     render(
       <>
-        <Focusable focusKey="row|resume" />
-        <Focusable focusKey="row|next-up" />
-        <Focusable focusKey="hero-play" />
+        <Focusable focusKey="a-row|resume" />
+        <Focusable focusKey="a-row|recent" />
+        <Focusable focusKey="a-play" />
       </>
     );
     let moved = false;
     await act(async () => {
-      moved = focusFirst(...restoreKeys({ section: "next-up", entry: "gone" }, true, "resume"));
+      moved = focusFirst("a-card|recent|gone", "a-row|recent", "a-play", "a-row|resume");
       await Promise.resolve();
     });
-    expect([moved, getCurrentFocusKey()]).toStrictEqual([true, "row|next-up"]);
+    expect([moved, getCurrentFocusKey()]).toStrictEqual([true, "a-row|recent"]);
   });
 
   it("nothing mounted means focus is left alone rather than handed a dead key", async () => {

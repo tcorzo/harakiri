@@ -14,7 +14,7 @@ import {
   until,
   waitForNoMpv,
 } from "./support/harakiri";
-import { minutesLeft, spokenTitle, TICKS_PER_SECOND } from "./support/jellyfin";
+import { spokenTitle, TICKS_PER_SECOND } from "./support/jellyfin";
 import { expectResumeShown, leadContinueWatching, main, openFirstResumed } from "./support/library";
 import { mpvProcesses, pressKey } from "./support/mpv";
 
@@ -64,7 +64,7 @@ test.beforeEach(({ signIn }) => {
   signIn();
 });
 
-test("Play from the title page: House, Programme, Picture, then mpv plays the item from its resume point, and stopping lands back on an updated Resume", async ({
+test("Resume from the title page: House, Programme, Picture, then mpv plays the item from its resume point, stopping lands back on Resume, and Continue Watching shows the new point", async ({
   launch,
   jellyfin,
   userDataDir,
@@ -72,12 +72,12 @@ test("Play from the title page: House, Programme, Picture, then mpv plays the it
   backend,
 }) => {
   const { item, shown } = await leadContinueWatching(jellyfin, preserveUserData, 60);
-  const leftBefore = minutesLeft(shown);
-  expect(leftBefore).not.toBeNull();
   const { page } = await launch();
   await openFirstResumed(page, shown);
-  await expect(page.getByRole("button", { name: `Resume ${shown.Name}` })).toHaveText(
-    `Resume · ${leftBefore} min left`
+  // The film page names no time left: Resume, and From the start under it, say it was begun.
+  await expect(page.getByRole("button", { name: `Resume ${shown.Name}` })).toHaveText("Resume");
+  await expect(page.getByRole("button", { name: "Play from the start" })).toHaveText(
+    "From the start"
   );
   await recordPlayerEvents(page);
   await recordStations(page);
@@ -134,7 +134,7 @@ test("Play from the title page: House, Programme, Picture, then mpv plays the it
   expect(stopped.positionTicks).toBeGreaterThanOrEqual(ticks(from + 85));
   expect(await waitForNoMpv(userDataDir, 5000)).toEqual([]);
 
-  // Back on the title page, Resume focused and naming the time left from the server's new resume point.
+  // Back on the title page, Resume focused, and the server holds the new resume point.
   const saved = await until(
     "the server stores the new resume point",
     async () => await jellyfin.item(item.id),
@@ -142,15 +142,14 @@ test("Play from the title page: House, Programme, Picture, then mpv plays the it
     5000
   );
 
-  const leftAfter = minutesLeft(saved);
-  expect(leftAfter).not.toBeNull();
-  expect(leftAfter).not.toBe(leftBefore);
-  expect(await focusRoute(page, `Resume ${shown.Name}`, 10_000)).toBe(`/title/${item.id}`);
-  await expect(page.getByRole("button", { name: `Resume ${shown.Name}` })).toHaveText(
-    `Resume · ${leftAfter} min left`
+  expect(saved.UserData?.PlayedPercentage ?? 0).toBeGreaterThan(
+    shown.UserData?.PlayedPercentage ?? 0
   );
+  expect(await focusRoute(page, `Resume ${shown.Name}`, 10_000)).toBe(`/title/${item.id}`);
+  await expect(page.getByRole("button", { name: `Resume ${shown.Name}` })).toHaveText("Resume");
 
-  // Back to the library: focus on the card it was opened from, still leading Continue Watching.
+  // Back to the library: focus on the card it was opened from, still leading Continue Watching,
+  // its rule as long as the new resume point says.
   await page.keyboard.press("Escape");
   const card = await expectFocus(page, cardName(spokenTitle(saved)));
   expect(card.section).toBe("Continue Watching");

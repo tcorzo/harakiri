@@ -2,7 +2,7 @@ import { noop } from "es-toolkit";
 import { useEffect, useReducer } from "react";
 
 import { useReducedMotion } from "../ui/reduced-motion";
-import { useLit } from "./lit";
+import { useReturns } from "./returns";
 
 /** How long each featured film holds the stage before the next one takes it. */
 export const heroHoldMs = 8000;
@@ -71,7 +71,7 @@ export const useHeroCycle = (ids: readonly string[], holding: boolean) => {
   // Resumes the film that was on stage when the owner left, which was already settled. It is found
   // by id: the featured list is shuffled, and a refetch puts it in another order.
   const [state, send] = useReducer(heroCycle, undefined, () => ({
-    index: Math.max(0, ids.indexOf(useLit.getState().heroId ?? "")),
+    index: Math.max(0, ids.indexOf(useReturns.getState().hero ?? "")),
     since: Date.now(),
     changedAt: 0,
   }));
@@ -80,7 +80,7 @@ export const useHeroCycle = (ids: readonly string[], holding: boolean) => {
   const heroId = ids[index] ?? null;
 
   useEffect(() => {
-    useLit.getState().setHeroId(heroId);
+    useReturns.getState().setHero(heroId);
   }, [heroId]);
 
   useEffect(() => {

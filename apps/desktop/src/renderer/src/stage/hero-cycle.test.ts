@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { activity, touch } from "../input/activity";
 import { heroCycle, heroHoldMs, heroSettleMs, settled, upNext, useHeroCycle } from "./hero-cycle";
-import { useLit } from "./lit";
+import { useReturns } from "./returns";
 
 const films = (count: number): string[] => Array.from({ length: count }, (_, i) => `film-${i}`);
 
@@ -24,7 +24,7 @@ describe("hero cycle", () => {
 
   afterEach(() => {
     activity.setState({ at: 0 });
-    useLit.getState().forget();
+    useReturns.setState(useReturns.getInitialState(), true);
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
@@ -233,7 +233,7 @@ describe("hero cycle", () => {
       first.result.current.next();
       first.result.current.next();
     });
-    expect(useLit.getState().heroId).toBe("c");
+    expect(useReturns.getState().hero).toBe("c");
     first.unmount();
 
     const again = renderHook(() => useHeroCycle(["d", "c", "b", "a"], true));

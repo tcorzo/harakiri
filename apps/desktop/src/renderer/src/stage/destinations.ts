@@ -7,23 +7,23 @@ export type Destination = (typeof destinations)[number];
 
 /** The one owner of the stage's paths. */
 export const destinationPath = {
-  home: "/next/library",
-  movies: "/next/movies",
-  search: "/next/search",
-  shows: "/next/shows",
+  home: "/library",
+  movies: "/movies",
+  search: "/search",
+  shows: "/shows",
 } as const satisfies Record<Destination, string>;
 
-export const titlePath = "/next/title/$id" as const;
+export const titlePath = "/title/$id" as const;
 
 /**
  * The search screen's route: its `q` and `person` live in the URL. Choosing a person replaces the
  * search with `person` set, never pushes, so Back from a person's credits is the layout's
  * `drop-person`, not history.
  */
-export const searchRoute = getRouteApi("/_signedIn/next/search");
+export const searchRoute = getRouteApi("/_signedIn/_stage/search");
 
 /** The title page's route: `from` is the destination it opened over, `episode` where a series opens. */
-export const titleRoute = getRouteApi("/_signedIn/next/title/$id");
+export const titleRoute = getRouteApi("/_signedIn/_stage/title/$id");
 
 export const destinationName = {
   home: "Home",

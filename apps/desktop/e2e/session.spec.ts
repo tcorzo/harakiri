@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { expect, expectFocus, test } from "./support/harakiri";
+import { heroPlay, openSettings } from "./support/library";
 
 test("a seeded session is read back whole, with the profile's device id", async ({
   launch,
@@ -96,11 +97,8 @@ test("a sign-in saved without a keyring survives a restart, and Settings says wh
   await expect(page.getByRole("main", { name: "Library", exact: true })).toBeVisible({
     timeout: 20_000,
   });
-  await expectFocus(page, /^(?:Play|Resume) \S/u, 10_000);
-  await page.keyboard.press("ArrowUp");
-  await expectFocus(page, "Settings");
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("main", { name: "Settings", exact: true })).toBeVisible();
+  await expectFocus(page, heroPlay, 10_000);
+  await openSettings(page);
   await expect(page.getByText("Signed in on this device without a keyring")).toBeVisible();
 });
 

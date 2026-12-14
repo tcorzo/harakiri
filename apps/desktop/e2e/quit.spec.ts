@@ -45,14 +45,20 @@ test("Quit harakiri at the end of Settings ends the app", async ({ launch }) => 
   await pressQuit(app, page);
 });
 
-test("Back from tonight's screening asks to leave, and Quit harakiri ends the app", async ({
+test("Back from Play climbs to the crane, Back there asks to leave, and Quit harakiri ends the app", async ({
   launch,
 }) => {
   const { app, page } = await launch();
   await openLibrary(page);
+  const sheet = page.getByRole("region", { name: "Leave harakiri?", exact: true });
 
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("region", { name: "Leave harakiri?", exact: true })).toBeVisible();
+  const crane = await expectFocus(page, "Home");
+  expect(crane.route).toBe("/library");
+  await expect(sheet).toHaveCount(0);
+
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeVisible();
   await expectFocus(page, "Stay");
 
   await page.keyboard.press("ArrowDown");

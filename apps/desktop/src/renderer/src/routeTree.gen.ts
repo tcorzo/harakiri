@@ -12,16 +12,14 @@ import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
 import { Route as SignedInRouteImport } from "./routes/_signedIn";
 import { Route as OnboardingRouteImport } from "./routes/onboarding";
-import { Route as SignedInLibraryRouteImport } from "./routes/_signedIn/library";
-import { Route as SignedInNextRouteImport } from "./routes/_signedIn/next";
+import { Route as SignedInStageRouteImport } from "./routes/_signedIn/_stage";
 import { Route as SignedInSettingsRouteImport } from "./routes/_signedIn/settings";
-import { Route as SignedInNextLibraryRouteImport } from "./routes/_signedIn/next/library";
-import { Route as SignedInNextMoviesRouteImport } from "./routes/_signedIn/next/movies";
-import { Route as SignedInNextSearchRouteImport } from "./routes/_signedIn/next/search";
-import { Route as SignedInNextShowsRouteImport } from "./routes/_signedIn/next/shows";
+import { Route as SignedInStageLibraryRouteImport } from "./routes/_signedIn/_stage/library";
+import { Route as SignedInStageMoviesRouteImport } from "./routes/_signedIn/_stage/movies";
+import { Route as SignedInStageSearchRouteImport } from "./routes/_signedIn/_stage/search";
+import { Route as SignedInStageShowsRouteImport } from "./routes/_signedIn/_stage/shows";
 import { Route as SignedInScreeningIdRouteImport } from "./routes/_signedIn/screening.$id";
-import { Route as SignedInTitleIdRouteImport } from "./routes/_signedIn/title.$id";
-import { Route as SignedInNextTitleIdRouteImport } from "./routes/_signedIn/next/title.$id";
+import { Route as SignedInStageTitleIdRouteImport } from "./routes/_signedIn/_stage/title.$id";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -37,14 +35,8 @@ const OnboardingRoute = OnboardingRouteImport.update({
   path: "/onboarding",
   getParentRoute: () => rootRouteImport,
 } as any);
-const SignedInLibraryRoute = SignedInLibraryRouteImport.update({
-  id: "/library",
-  path: "/library",
-  getParentRoute: () => SignedInRoute,
-} as any);
-const SignedInNextRoute = SignedInNextRouteImport.update({
-  id: "/next",
-  path: "/next",
+const SignedInStageRoute = SignedInStageRouteImport.update({
+  id: "/_stage",
   getParentRoute: () => SignedInRoute,
 } as any);
 const SignedInSettingsRoute = SignedInSettingsRouteImport.update({
@@ -52,130 +44,109 @@ const SignedInSettingsRoute = SignedInSettingsRouteImport.update({
   path: "/settings",
   getParentRoute: () => SignedInRoute,
 } as any);
-const SignedInNextLibraryRoute = SignedInNextLibraryRouteImport.update({
+const SignedInStageLibraryRoute = SignedInStageLibraryRouteImport.update({
   id: "/library",
   path: "/library",
-  getParentRoute: () => SignedInNextRoute,
+  getParentRoute: () => SignedInStageRoute,
 } as any);
-const SignedInNextMoviesRoute = SignedInNextMoviesRouteImport.update({
+const SignedInStageMoviesRoute = SignedInStageMoviesRouteImport.update({
   id: "/movies",
   path: "/movies",
-  getParentRoute: () => SignedInNextRoute,
+  getParentRoute: () => SignedInStageRoute,
 } as any);
-const SignedInNextSearchRoute = SignedInNextSearchRouteImport.update({
+const SignedInStageSearchRoute = SignedInStageSearchRouteImport.update({
   id: "/search",
   path: "/search",
-  getParentRoute: () => SignedInNextRoute,
+  getParentRoute: () => SignedInStageRoute,
 } as any);
-const SignedInNextShowsRoute = SignedInNextShowsRouteImport.update({
+const SignedInStageShowsRoute = SignedInStageShowsRouteImport.update({
   id: "/shows",
   path: "/shows",
-  getParentRoute: () => SignedInNextRoute,
+  getParentRoute: () => SignedInStageRoute,
 } as any);
 const SignedInScreeningIdRoute = SignedInScreeningIdRouteImport.update({
   id: "/screening/$id",
   path: "/screening/$id",
   getParentRoute: () => SignedInRoute,
 } as any);
-const SignedInTitleIdRoute = SignedInTitleIdRouteImport.update({
+const SignedInStageTitleIdRoute = SignedInStageTitleIdRouteImport.update({
   id: "/title/$id",
   path: "/title/$id",
-  getParentRoute: () => SignedInRoute,
-} as any);
-const SignedInNextTitleIdRoute = SignedInNextTitleIdRouteImport.update({
-  id: "/title/$id",
-  path: "/title/$id",
-  getParentRoute: () => SignedInNextRoute,
+  getParentRoute: () => SignedInStageRoute,
 } as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
   "/onboarding": typeof OnboardingRoute;
-  "/library": typeof SignedInLibraryRoute;
-  "/next": typeof SignedInNextRouteWithChildren;
   "/settings": typeof SignedInSettingsRoute;
-  "/next/library": typeof SignedInNextLibraryRoute;
-  "/next/movies": typeof SignedInNextMoviesRoute;
-  "/next/search": typeof SignedInNextSearchRoute;
-  "/next/shows": typeof SignedInNextShowsRoute;
+  "/library": typeof SignedInStageLibraryRoute;
+  "/movies": typeof SignedInStageMoviesRoute;
+  "/search": typeof SignedInStageSearchRoute;
+  "/shows": typeof SignedInStageShowsRoute;
   "/screening/$id": typeof SignedInScreeningIdRoute;
-  "/title/$id": typeof SignedInTitleIdRoute;
-  "/next/title/$id": typeof SignedInNextTitleIdRoute;
+  "/title/$id": typeof SignedInStageTitleIdRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
   "/onboarding": typeof OnboardingRoute;
-  "/library": typeof SignedInLibraryRoute;
-  "/next": typeof SignedInNextRouteWithChildren;
   "/settings": typeof SignedInSettingsRoute;
-  "/next/library": typeof SignedInNextLibraryRoute;
-  "/next/movies": typeof SignedInNextMoviesRoute;
-  "/next/search": typeof SignedInNextSearchRoute;
-  "/next/shows": typeof SignedInNextShowsRoute;
+  "/library": typeof SignedInStageLibraryRoute;
+  "/movies": typeof SignedInStageMoviesRoute;
+  "/search": typeof SignedInStageSearchRoute;
+  "/shows": typeof SignedInStageShowsRoute;
   "/screening/$id": typeof SignedInScreeningIdRoute;
-  "/title/$id": typeof SignedInTitleIdRoute;
-  "/next/title/$id": typeof SignedInNextTitleIdRoute;
+  "/title/$id": typeof SignedInStageTitleIdRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
   "/_signedIn": typeof SignedInRouteWithChildren;
   "/onboarding": typeof OnboardingRoute;
-  "/_signedIn/library": typeof SignedInLibraryRoute;
-  "/_signedIn/next": typeof SignedInNextRouteWithChildren;
+  "/_signedIn/_stage": typeof SignedInStageRouteWithChildren;
   "/_signedIn/settings": typeof SignedInSettingsRoute;
-  "/_signedIn/next/library": typeof SignedInNextLibraryRoute;
-  "/_signedIn/next/movies": typeof SignedInNextMoviesRoute;
-  "/_signedIn/next/search": typeof SignedInNextSearchRoute;
-  "/_signedIn/next/shows": typeof SignedInNextShowsRoute;
+  "/_signedIn/_stage/library": typeof SignedInStageLibraryRoute;
+  "/_signedIn/_stage/movies": typeof SignedInStageMoviesRoute;
+  "/_signedIn/_stage/search": typeof SignedInStageSearchRoute;
+  "/_signedIn/_stage/shows": typeof SignedInStageShowsRoute;
   "/_signedIn/screening/$id": typeof SignedInScreeningIdRoute;
-  "/_signedIn/title/$id": typeof SignedInTitleIdRoute;
-  "/_signedIn/next/title/$id": typeof SignedInNextTitleIdRoute;
+  "/_signedIn/_stage/title/$id": typeof SignedInStageTitleIdRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
   fullPaths:
     | "/"
     | "/onboarding"
-    | "/library"
-    | "/next"
     | "/settings"
-    | "/next/library"
-    | "/next/movies"
-    | "/next/search"
-    | "/next/shows"
+    | "/library"
+    | "/movies"
+    | "/search"
+    | "/shows"
     | "/screening/$id"
-    | "/title/$id"
-    | "/next/title/$id";
+    | "/title/$id";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
     | "/onboarding"
-    | "/library"
-    | "/next"
     | "/settings"
-    | "/next/library"
-    | "/next/movies"
-    | "/next/search"
-    | "/next/shows"
+    | "/library"
+    | "/movies"
+    | "/search"
+    | "/shows"
     | "/screening/$id"
-    | "/title/$id"
-    | "/next/title/$id";
+    | "/title/$id";
   id:
     | "__root__"
     | "/"
     | "/_signedIn"
     | "/onboarding"
-    | "/_signedIn/library"
-    | "/_signedIn/next"
+    | "/_signedIn/_stage"
     | "/_signedIn/settings"
-    | "/_signedIn/next/library"
-    | "/_signedIn/next/movies"
-    | "/_signedIn/next/search"
-    | "/_signedIn/next/shows"
+    | "/_signedIn/_stage/library"
+    | "/_signedIn/_stage/movies"
+    | "/_signedIn/_stage/search"
+    | "/_signedIn/_stage/shows"
     | "/_signedIn/screening/$id"
-    | "/_signedIn/title/$id"
-    | "/_signedIn/next/title/$id";
+    | "/_signedIn/_stage/title/$id";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -207,18 +178,11 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof OnboardingRouteImport;
       parentRoute: typeof rootRouteImport;
     };
-    "/_signedIn/library": {
-      id: "/_signedIn/library";
-      path: "/library";
-      fullPath: "/library";
-      preLoaderRoute: typeof SignedInLibraryRouteImport;
-      parentRoute: typeof SignedInRoute;
-    };
-    "/_signedIn/next": {
-      id: "/_signedIn/next";
-      path: "/next";
-      fullPath: "/next";
-      preLoaderRoute: typeof SignedInNextRouteImport;
+    "/_signedIn/_stage": {
+      id: "/_signedIn/_stage";
+      path: "";
+      fullPath: "/";
+      preLoaderRoute: typeof SignedInStageRouteImport;
       parentRoute: typeof SignedInRoute;
     };
     "/_signedIn/settings": {
@@ -228,33 +192,33 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SignedInSettingsRouteImport;
       parentRoute: typeof SignedInRoute;
     };
-    "/_signedIn/next/library": {
-      id: "/_signedIn/next/library";
+    "/_signedIn/_stage/library": {
+      id: "/_signedIn/_stage/library";
       path: "/library";
-      fullPath: "/next/library";
-      preLoaderRoute: typeof SignedInNextLibraryRouteImport;
-      parentRoute: typeof SignedInNextRoute;
+      fullPath: "/library";
+      preLoaderRoute: typeof SignedInStageLibraryRouteImport;
+      parentRoute: typeof SignedInStageRoute;
     };
-    "/_signedIn/next/movies": {
-      id: "/_signedIn/next/movies";
+    "/_signedIn/_stage/movies": {
+      id: "/_signedIn/_stage/movies";
       path: "/movies";
-      fullPath: "/next/movies";
-      preLoaderRoute: typeof SignedInNextMoviesRouteImport;
-      parentRoute: typeof SignedInNextRoute;
+      fullPath: "/movies";
+      preLoaderRoute: typeof SignedInStageMoviesRouteImport;
+      parentRoute: typeof SignedInStageRoute;
     };
-    "/_signedIn/next/search": {
-      id: "/_signedIn/next/search";
+    "/_signedIn/_stage/search": {
+      id: "/_signedIn/_stage/search";
       path: "/search";
-      fullPath: "/next/search";
-      preLoaderRoute: typeof SignedInNextSearchRouteImport;
-      parentRoute: typeof SignedInNextRoute;
+      fullPath: "/search";
+      preLoaderRoute: typeof SignedInStageSearchRouteImport;
+      parentRoute: typeof SignedInStageRoute;
     };
-    "/_signedIn/next/shows": {
-      id: "/_signedIn/next/shows";
+    "/_signedIn/_stage/shows": {
+      id: "/_signedIn/_stage/shows";
       path: "/shows";
-      fullPath: "/next/shows";
-      preLoaderRoute: typeof SignedInNextShowsRouteImport;
-      parentRoute: typeof SignedInNextRoute;
+      fullPath: "/shows";
+      preLoaderRoute: typeof SignedInStageShowsRouteImport;
+      parentRoute: typeof SignedInStageRoute;
     };
     "/_signedIn/screening/$id": {
       id: "/_signedIn/screening/$id";
@@ -263,57 +227,46 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SignedInScreeningIdRouteImport;
       parentRoute: typeof SignedInRoute;
     };
-    "/_signedIn/title/$id": {
-      id: "/_signedIn/title/$id";
+    "/_signedIn/_stage/title/$id": {
+      id: "/_signedIn/_stage/title/$id";
       path: "/title/$id";
       fullPath: "/title/$id";
-      preLoaderRoute: typeof SignedInTitleIdRouteImport;
-      parentRoute: typeof SignedInRoute;
-    };
-    "/_signedIn/next/title/$id": {
-      id: "/_signedIn/next/title/$id";
-      path: "/title/$id";
-      fullPath: "/next/title/$id";
-      preLoaderRoute: typeof SignedInNextTitleIdRouteImport;
-      parentRoute: typeof SignedInNextRoute;
+      preLoaderRoute: typeof SignedInStageTitleIdRouteImport;
+      parentRoute: typeof SignedInStageRoute;
     };
   }
 }
 
-interface SignedInNextRouteChildren {
-  SignedInNextLibraryRoute: typeof SignedInNextLibraryRoute;
-  SignedInNextMoviesRoute: typeof SignedInNextMoviesRoute;
-  SignedInNextSearchRoute: typeof SignedInNextSearchRoute;
-  SignedInNextShowsRoute: typeof SignedInNextShowsRoute;
-  SignedInNextTitleIdRoute: typeof SignedInNextTitleIdRoute;
+interface SignedInStageRouteChildren {
+  SignedInStageLibraryRoute: typeof SignedInStageLibraryRoute;
+  SignedInStageMoviesRoute: typeof SignedInStageMoviesRoute;
+  SignedInStageSearchRoute: typeof SignedInStageSearchRoute;
+  SignedInStageShowsRoute: typeof SignedInStageShowsRoute;
+  SignedInStageTitleIdRoute: typeof SignedInStageTitleIdRoute;
 }
 
-const SignedInNextRouteChildren: SignedInNextRouteChildren = {
-  SignedInNextLibraryRoute: SignedInNextLibraryRoute,
-  SignedInNextMoviesRoute: SignedInNextMoviesRoute,
-  SignedInNextSearchRoute: SignedInNextSearchRoute,
-  SignedInNextShowsRoute: SignedInNextShowsRoute,
-  SignedInNextTitleIdRoute: SignedInNextTitleIdRoute,
+const SignedInStageRouteChildren: SignedInStageRouteChildren = {
+  SignedInStageLibraryRoute: SignedInStageLibraryRoute,
+  SignedInStageMoviesRoute: SignedInStageMoviesRoute,
+  SignedInStageSearchRoute: SignedInStageSearchRoute,
+  SignedInStageShowsRoute: SignedInStageShowsRoute,
+  SignedInStageTitleIdRoute: SignedInStageTitleIdRoute,
 };
 
-const SignedInNextRouteWithChildren = SignedInNextRoute._addFileChildren(
-  SignedInNextRouteChildren,
+const SignedInStageRouteWithChildren = SignedInStageRoute._addFileChildren(
+  SignedInStageRouteChildren,
 );
 
 interface SignedInRouteChildren {
-  SignedInLibraryRoute: typeof SignedInLibraryRoute;
-  SignedInNextRoute: typeof SignedInNextRouteWithChildren;
+  SignedInStageRoute: typeof SignedInStageRouteWithChildren;
   SignedInSettingsRoute: typeof SignedInSettingsRoute;
   SignedInScreeningIdRoute: typeof SignedInScreeningIdRoute;
-  SignedInTitleIdRoute: typeof SignedInTitleIdRoute;
 }
 
 const SignedInRouteChildren: SignedInRouteChildren = {
-  SignedInLibraryRoute: SignedInLibraryRoute,
-  SignedInNextRoute: SignedInNextRouteWithChildren,
+  SignedInStageRoute: SignedInStageRouteWithChildren,
   SignedInSettingsRoute: SignedInSettingsRoute,
   SignedInScreeningIdRoute: SignedInScreeningIdRoute,
-  SignedInTitleIdRoute: SignedInTitleIdRoute,
 };
 
 const SignedInRouteWithChildren = SignedInRoute._addFileChildren(

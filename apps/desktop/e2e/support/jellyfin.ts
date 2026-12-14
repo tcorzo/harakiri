@@ -149,7 +149,6 @@ const ShownItem = z.object({
   SeriesName: z.string().nullish(),
   IndexNumber: z.number().nullish(),
   ParentIndexNumber: z.number().nullish(),
-  RunTimeTicks: z.number().nullish(),
   UserData: z
     .object({ PlaybackPositionTicks: z.number(), PlayedPercentage: z.number().nullish() })
     .nullish(),
@@ -157,30 +156,23 @@ const ShownItem = z.object({
 
 export type ShownItem = z.infer<typeof ShownItem>;
 
-const TICKS_PER_MINUTE = 60 * TICKS_PER_SECOND;
+/** An episode's code as the stage prints it, unpadded ("S7 E9"); empty when the server has no numbers. */
+const episodeCode = (item: ShownItem): string =>
+  item.ParentIndexNumber === undefined ||
+  item.ParentIndexNumber === null ||
+  item.IndexNumber === undefined ||
+  item.IndexNumber === null
+    ? ""
+    : `S${item.ParentIndexNumber} E${item.IndexNumber}`;
 
-const pad2 = (n: number | null | undefined) => String(n ?? 0).padStart(2, "0");
-
-/** How a card or title names an item: "Series, S01 E02, Episode" or the title. */
+/**
+ * How a card names an item: "Series, S1 E2, Episode" or the title
+ * (apps/desktop/src/renderer/src/shelf/cards.tsx).
+ */
 export const spokenTitle = (item: ShownItem): string =>
   item.Type === "Episode" && item.SeriesName !== undefined && item.SeriesName !== null
-    ? `${item.SeriesName}, S${pad2(item.ParentIndexNumber)} E${pad2(item.IndexNumber)}, ${item.Name}`
+    ? `${item.SeriesName}, ${episodeCode(item)}, ${item.Name}`
     : item.Name;
-
-/** "N min left" exactly as the renderer computes it (apps/desktop/src/renderer/src/data/entry.ts). */
-export const minutesLeft = (item: ShownItem): number | null => {
-  const percent = item.UserData?.PlayedPercentage ?? null;
-
-  const runTimeTicks = item.RunTimeTicks ?? null;
-
-  if (percent === null || percent <= 0 || percent >= 100 || runTimeTicks === null) {
-    return null;
-  }
-
-  const minutes = Math.round(runTimeTicks / TICKS_PER_MINUTE);
-
-  return Math.max(1, Math.round(minutes * (1 - percent / 100)));
-};
 
 export type ItemType = "Movie" | "Episode";
 
@@ -217,6 +209,14 @@ export const ITEMS = {
     label: "an SDR H.264 item of 6 to 20 minutes",
     corpus: ["sdr-h264-eac3-long", "sdr-h264-aac-long"],
     types: ["Movie", "Episode"],
+    minutes: [6, 20],
+    video: { codec: "h264", ranges: ["SDR"] },
+  },
+  /** Continue Watching's lead: a film, since an episode opens its series' page, not its own. */
+  sdrH264ShortFilm: {
+    label: "an SDR H.264 film of 6 to 20 minutes",
+    corpus: ["sdr-h264-eac3-long", "sdr-h264-aac-long"],
+    types: ["Movie"],
     minutes: [6, 20],
     video: { codec: "h264", ranges: ["SDR"] },
   },

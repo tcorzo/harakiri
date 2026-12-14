@@ -48,12 +48,3 @@ export const episodeNumber = (entry: Entry): string =>
   entry.series?.episode === null || entry.series?.episode === undefined
     ? ""
     : String(entry.series.episode);
-
-/** The code Play names: "S7 E9", without padding, since it is read across the room. */
-export const shortCode = (entry: Entry): string | null => {
-  const s = entry.series;
-
-  return s === null || s.season === null || s.episode === null
-    ? null
-    : `S${s.season} E${s.episode}`;
-};

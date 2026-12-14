@@ -1,7 +1,7 @@
 import type { BaseItemDto, VideoRangeType } from "@harakiri/jellyfin/generated";
 import { describe, expect, it } from "vitest";
 
-import { kindOf, programmeNotes, toEntry } from "./entry";
+import { episodeCode, kindOf, programmeNotes, toEntry } from "./entry";
 
 const item = (
   audio: { Codec: string; Profile?: string; Channels: number },
@@ -25,6 +25,17 @@ const item = (
 
   return toEntry(raw);
 };
+
+const episode = (season: number, number: number) =>
+  toEntry({
+    Id: "0123456789abcdef0123456789abcdef",
+    Name: "Episode 1",
+    Type: "Episode",
+    SeriesId: "fedcba9876543210fedcba9876543210",
+    SeriesName: "Show 1",
+    ParentIndexNumber: season,
+    IndexNumber: number,
+  });
 
 describe("entry", () => {
   it("native facts are stated bare; only mapped and decoded carry a state", () => {
@@ -107,6 +118,16 @@ describe("entry", () => {
       season: 3,
       episode: null,
     });
+  });
+
+  it("names an episode by its season and number, unpadded, and nothing else by a code", () => {
+    expect(episodeCode(episode(7, 9))).toBe("S7 E9");
+    expect(episodeCode(episode(12, 104))).toBe("S12 E104");
+    expect(
+      episodeCode(
+        toEntry({ Id: "0123456789abcdef0123456789abcdef", Name: "Film 1", Type: "Movie" })
+      )
+    ).toBeNull();
   });
 
   it("a server type the programme does not know is not taken for a film", () => {

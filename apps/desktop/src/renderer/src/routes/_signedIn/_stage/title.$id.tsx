@@ -38,7 +38,7 @@ const TitleStage = () => {
   );
 };
 
-export const Route = createFileRoute("/_signedIn/next/title/$id")({
+export const Route = createFileRoute("/_signedIn/_stage/title/$id")({
   params: { parse: ({ id }) => ({ id: ItemId.parse(id) }), stringify: ({ id }) => ({ id }) },
   validateSearch: titleSearch,
   loader: async ({ context: { queryClient, signedIn }, params, location }) => {

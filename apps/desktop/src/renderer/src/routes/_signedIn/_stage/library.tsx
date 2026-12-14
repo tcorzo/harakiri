@@ -10,7 +10,7 @@ import {
 } from "../../../data/queries";
 import { Home } from "../../../screens/home";
 
-export const Route = createFileRoute("/_signedIn/next/library")({
+export const Route = createFileRoute("/_signedIn/_stage/library")({
   staticData: { destination: "home" },
   loader: async ({ context: { queryClient, signedIn } }) => {
     // Start every row's request at once; Home waits only for the carousel's films.

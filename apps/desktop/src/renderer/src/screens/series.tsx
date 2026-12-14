@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import type { ReactNode } from "react";
 import { match } from "ts-pattern";
 
+import { episodeCode } from "../data/entry";
 import type { Entry } from "../data/entry";
 import {
   seasonEpisodesQuery,
@@ -18,7 +19,7 @@ import {
 import { useSignedIn } from "../data/session";
 import { StagePlayAction } from "../shelf/actions";
 import { episodeRow } from "../shelf/cards";
-import { seriesLine, shortCode } from "../shelf/helpers";
+import { seriesLine } from "../shelf/helpers";
 import { isShelfCardKey, shelfCardKey } from "../shelf/keys";
 import { NotesLine } from "../shelf/notes";
 import { CardTrack, HeadTab } from "../shelf/rows";
@@ -410,7 +411,7 @@ const SeriesBody = ({
     lead: down === undefined ? null : shelfCardKey(row, down.id),
   });
 
-  const code = play === null ? null : shortCode(play);
+  const code = play === null ? null : episodeCode(play);
   const verb = play === null || play.progress === null ? "Play" : "Resume";
   const shown = episodes.find((e) => e.id === arrival) ?? down;
 

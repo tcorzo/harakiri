@@ -55,7 +55,7 @@ const preferring = (subtitle: number) => ({
 
 const openFilm = async (from = "movies", item: typeof film = film) =>
   await renderStage({
-    at: `/next/title/${id}?from=${from}`,
+    at: `/title/${id}?from=${from}`,
     seed: (queryClient, ctx) => {
       queryClient.setQueryData(rawItemQuery(ctx, id).queryKey, item);
     },
@@ -157,7 +157,7 @@ describe("the film page", () => {
 
     // The sheet answers Back itself: the page stays, and focus returns to what opened it.
     await expect.element(page.getByRole("button", { name: "Subtitles: Off" })).toHaveFocus();
-    expect(router.state.location.pathname).toBe(`/next/title/${id}`);
+    expect(router.state.location.pathname).toBe(`/title/${id}`);
 
     await userEvent.keyboard("{Enter}");
     await expect.element(english).toBeVisible();
@@ -205,7 +205,7 @@ describe("the film page", () => {
     await expect.element(sheet).toBeVisible();
     await userEvent.keyboard("{ContextMenu}");
 
-    expect(router.state.location.pathname).toBe(`/next/title/${id}`);
+    expect(router.state.location.pathname).toBe(`/title/${id}`);
     await expect.element(sheet).toBeVisible();
   });
 
