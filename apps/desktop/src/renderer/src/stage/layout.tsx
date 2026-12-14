@@ -1,3 +1,4 @@
+import { ItemId } from "@harakiri/jellyfin";
 import {
   doesFocusableExist,
   FocusContext,
@@ -16,7 +17,8 @@ import { useFocusLit } from "../ui/focus-lit";
 import { backMove } from "./back";
 import type { BackPlace } from "./back";
 import { useStagePlace } from "./current";
-import { destinationKey, destinationPath, peopleRowId } from "./destinations";
+import { destinationKey, destinationPath, peopleRowId, titleRoute } from "./destinations";
+import type { Destination } from "./destinations";
 import { useGoTo } from "./navigate";
 import { focusWhenMounted, useReturns } from "./returns";
 import { TopLine } from "./top-line";
@@ -34,6 +36,9 @@ declare module "react" {
   }
 }
 
+/** What a path shows on the stage: a destination, a title page, or neither (Settings, a screening). */
+type PathPlace = { readonly destination: Destination } | { readonly title: ItemId } | null;
+
 /** While a screen's first data is on its way: the house at rest under the top line. */
 const InkHold = () => <div aria-busy="true" className="bg-ink absolute inset-0" />;
 
@@ -43,7 +48,8 @@ const InkHold = () => <div aria-busy="true" className="bg-ink absolute inset-0" 
  *   destination changes, so a screen's own page claim would answer before the layout's. Screens
  *   claim Back only at the `overlay` layer, for something drawn over them that must be answered.
  * - Menu, which opens Settings, and the exit sheet that Back on Home's top line asks with.
- * - Returns: leaving a destination for anything records the focus it was left on.
+ * - Returns: leaving a destination or a title page for anything records the focus it was left on,
+ *   and opening a title from a destination forgets the title's, so it opens fresh.
  * - The focus floor: when nothing on the stage holds focus as it mounts, the top line takes it.
  */
 export const StageLayout = () => {
@@ -75,24 +81,46 @@ export const StageLayout = () => {
   }, [navigate]);
 
   // Fires before the location changes, while the screen being left still holds focus.
-  useEffect(
-    () =>
-      router.subscribe("onBeforeNavigate", ({ fromLocation }) => {
-        const key = getCurrentFocusKey();
+  useEffect(() => {
+    const placeAt = (pathname: string): PathPlace => {
+      const [, params, route] = router.getMatchedRoutes(pathname);
+      const destination = route?.options.staticData?.destination;
 
-        if (fromLocation === undefined || !key) {
-          return;
-        }
+      if (destination !== undefined) {
+        return { destination };
+      }
 
-        const { 2: route } = router.getMatchedRoutes(fromLocation.pathname);
-        const left = route?.options.staticData?.destination;
+      const title = ItemId.safeParse(params.id);
 
-        if (left !== undefined) {
-          useReturns.getState().leave(left, key);
-        }
-      }),
-    [router]
-  );
+      return route?.id === titleRoute.id && title.success ? { title: title.data } : null;
+    };
+
+    return router.subscribe("onBeforeNavigate", ({ fromLocation, toLocation }) => {
+      if (fromLocation === undefined) {
+        return;
+      }
+
+      const left = placeAt(fromLocation.pathname);
+      const going = placeAt(toLocation.pathname);
+      const returns = useReturns.getState();
+
+      if (left !== null && "destination" in left && going !== null && "title" in going) {
+        returns.forgetTitle(going.title);
+      }
+
+      const key = getCurrentFocusKey();
+
+      if (left === null || !key) {
+        return;
+      }
+
+      if ("destination" in left) {
+        returns.leave(left.destination, key);
+      } else {
+        returns.leaveTitle(left.title, key);
+      }
+    });
+  }, [router]);
 
   const floor = useEffectEvent(() => {
     if (!doesFocusableExist(getCurrentFocusKey())) {

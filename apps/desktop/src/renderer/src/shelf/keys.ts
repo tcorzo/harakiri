@@ -12,3 +12,14 @@ export const shelfRowKey = (row: string): string => `a-row|${row}`;
 export const shelfCardKey = (row: string, id: ItemId): string => `${cardPrefix}${row}|${id}`;
 
 export const isShelfCardKey = (key: string | null): boolean => key?.startsWith(cardPrefix) ?? false;
+
+/** The row a card's key sits in, or null for any key that is not a shelf card's. */
+export const shelfRowOfCard = (key: string | null): string | null => {
+  if (key === null || !key.startsWith(cardPrefix)) {
+    return null;
+  }
+
+  const rest = key.slice(cardPrefix.length);
+
+  return rest.slice(0, rest.lastIndexOf("|"));
+};

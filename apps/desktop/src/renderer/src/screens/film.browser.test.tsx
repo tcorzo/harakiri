@@ -44,11 +44,20 @@ const film = {
 
 const id = idOf(film);
 
-const openFilm = async (from = "movies") =>
+/** The film, its file saying which subtitle it prefers. */
+const preferring = (subtitle: number) => ({
+  ...film,
+  MediaSources: film.MediaSources.map((source) => ({
+    ...source,
+    DefaultSubtitleStreamIndex: subtitle,
+  })),
+});
+
+const openFilm = async (from = "movies", item: typeof film = film) =>
   await renderStage({
     at: `/next/title/${id}?from=${from}`,
     seed: (queryClient, ctx) => {
-      queryClient.setQueryData(rawItemQuery(ctx, id).queryKey, film);
+      queryClient.setQueryData(rawItemQuery(ctx, id).queryKey, item);
     },
   });
 
@@ -115,7 +124,11 @@ describe("the film page", () => {
     await userEvent.keyboard("{Enter}");
 
     await expect.poll(() => router.state.location.pathname).toBe(`/screening/${id}`);
-    expect(router.state.location.searchStr).toBe(`?start=${halfway}&audio=2&subtitle=-1`);
+    expect({ ...router.state.location.search }).toStrictEqual({
+      start: halfway,
+      audio: 2,
+      subtitle: -1,
+    });
   });
 
   it("plays from the start on its quiet action", async () => {
@@ -127,7 +140,7 @@ describe("the film page", () => {
     await userEvent.keyboard("{Enter}");
 
     await expect.poll(() => router.state.location.pathname).toBe(`/screening/${id}`);
-    expect(router.state.location.searchStr).toBe("?start=0&audio=1&subtitle=-1");
+    expect({ ...router.state.location.search }).toStrictEqual({ start: 0, audio: 1, subtitle: -1 });
   });
 
   it("keeps the subtitle choice, and Back in the sheet leaves the page where it was", async () => {
@@ -150,5 +163,63 @@ describe("the film page", () => {
     await expect.element(english).toBeVisible();
     await userEvent.keyboard("{ArrowDown}{Enter}");
     await expect.element(page.getByRole("button", { name: "Subtitles: English" })).toHaveFocus();
+  });
+
+  it("starts on the subtitle the file prefers, and plays with it", async () => {
+    const { router } = await openFilm("movies", preferring(3));
+
+    await expect.element(page.getByRole("button", { name: "Subtitles: English" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Resume Film 1" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+
+    await expect.poll(() => router.state.location.pathname).toBe(`/screening/${id}`);
+    expect({ ...router.state.location.search }).toStrictEqual({
+      start: halfway,
+      audio: 1,
+      subtitle: 3,
+    });
+  });
+
+  it("starts on Off when the subtitle the file prefers is not one it has", async () => {
+    const { router } = await openFilm("movies", preferring(9));
+
+    await expect.element(page.getByRole("button", { name: "Subtitles: Off" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Resume Film 1" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+
+    await expect.poll(() => router.state.location.pathname).toBe(`/screening/${id}`);
+    expect({ ...router.state.location.search }).toStrictEqual({
+      start: halfway,
+      audio: 1,
+      subtitle: -1,
+    });
+  });
+
+  it("takes neither Menu nor Play/Pause while a track sheet is open", async () => {
+    const { router } = await openFilm();
+
+    await expect.element(page.getByRole("button", { name: "Resume Film 1" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}{ArrowRight}{Enter}");
+
+    const sheet = page.getByRole("region", { name: "Sound" });
+    await expect.element(sheet).toBeVisible();
+    await userEvent.keyboard("{ContextMenu}");
+
+    expect(router.state.location.pathname).toBe(`/next/title/${id}`);
+    await expect.element(sheet).toBeVisible();
+  });
+
+  it("returns from a screening to the action that started it", async () => {
+    const { router } = await openFilm();
+
+    await expect.element(page.getByRole("button", { name: "Resume Film 1" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.element(page.getByRole("button", { name: "Play from the start" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => router.state.location.pathname).toBe(`/screening/${id}`);
+
+    router.history.back();
+
+    await expect.element(page.getByRole("button", { name: "Play from the start" })).toHaveFocus();
   });
 });

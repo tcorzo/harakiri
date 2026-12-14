@@ -1,4 +1,8 @@
-import { doesFocusableExist, setFocus } from "@noriginmedia/norigin-spatial-navigation";
+import {
+  doesFocusableExist,
+  getCurrentFocusKey,
+  setFocus,
+} from "@noriginmedia/norigin-spatial-navigation";
 
 /** The open sheet: while it is set, nothing outside it can take focus. */
 let held: HTMLElement | null = null;
@@ -35,3 +39,6 @@ export const focusFirst = (...keys: readonly string[]): boolean => {
 
   return true;
 };
+
+/** The focused key, or null before anything has focus: norigin types it as a string either way. */
+export const currentFocusKey = (): string | null => getCurrentFocusKey() || null;

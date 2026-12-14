@@ -101,8 +101,22 @@ const KeyCap = ({ focusKey, label, spoken, wide, primary, onPress, onKeyDown }: 
   );
 };
 
+/** The focus key of the key at `row` and `column` on the board `focusKey` names. */
+export const keyCapKey = (focusKey: string, row: number, column: number): string =>
+  `${focusKey}-${row}-${column}`;
+
 /** The focus key of the keyboard's first letter, for screens that open with the keyboard focused. */
-export const firstKey = (focusKey: string): string => `${focusKey}-1-0`;
+export const firstKey = (focusKey: string): string => keyCapKey(focusKey, 1, 0);
+
+/** Every layout and case sets lines of the same lengths: four of ten keys, then five. */
+const lineEnds: readonly number[] = grid("text", "lower").map((line) => line.length - 1);
+
+/**
+ * Whether `key` is the last key of a line on the board `focusKey` names: Right from there leaves
+ * the board, for whatever stands beside it.
+ */
+export const isRightEdgeKey = (focusKey: string, key: string | null): boolean =>
+  lineEnds.some((end, row) => key === keyCapKey(focusKey, row, end));
 
 export interface KeyboardProps {
   readonly layout: Layout;
@@ -194,7 +208,7 @@ export const Keyboard = ({
           row.map((key, c) => (
             <KeyCap
               key={`${r}-${c}`}
-              focusKey={`${focusKey}-${r}-${c}`}
+              focusKey={keyCapKey(focusKey, r, c)}
               label={keyLabel(key, submitLabel)}
               spoken={spokenLabel(key, submitLabel)}
               wide={key.kind !== "char"}

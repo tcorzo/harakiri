@@ -1,9 +1,10 @@
 import { FocusContext, useFocusable } from "@noriginmedia/norigin-spatial-navigation";
 import { noop } from "es-toolkit";
 import { createContext, use, useCallback, useEffect, useRef } from "react";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactNode, RefObject } from "react";
 
 import { useActionHandler, useNavigationGuard } from "../input/handlers";
+import { ShelfHead } from "../shelf/rows";
 import { ListAction } from "./actions";
 import { holdFocusWithin } from "./focus";
 import { SectionHead } from "./marks";
@@ -26,34 +27,33 @@ const reducedMotion = (): boolean => window.matchMedia("(prefers-reduced-motion:
 
 const noRelease = (): void => undefined;
 
-/**
- * A raised panel from the right that holds focus until the owner answers it; Back closes it. Its
- * owner focuses a row once it mounts. Its rows are `SheetAction`s, so it can exit before it closes.
- */
-export const Sheet = ({
-  title,
-  focusKey,
-  onClose,
-  children,
-}: {
+interface SheetProps {
   readonly title: string;
   readonly focusKey: string;
   readonly onClose: () => void;
   readonly children: ReactNode;
-}) => {
-  const { ref, focusKey: boundary } = useFocusable<object, HTMLElement>({
+}
+
+/**
+ * What every sheet does, whatever it looks like: it is a focus boundary that holds focus until its
+ * owner answers it, Back closes it, and Menu, Play/Pause and the d-pad guards of the page under it
+ * are taken unanswered. A row that closes it plays the exit first: the panel slides out, and the
+ * dim, where the skin draws one, lifts.
+ */
+const useSheet = (focusKey: string, onClose: () => void) => {
+  const { ref: panelRef, focusKey: boundary } = useFocusable<object, HTMLElement>({
     focusKey,
     isFocusBoundary: true,
   });
 
-  const house = useRef<HTMLDivElement>(null);
+  const dimRef = useRef<HTMLDivElement>(null);
   const exits = useRef<Animation[] | null>(null);
   const release = useRef(noRelease);
 
   // Runs before the owner's own mount effect, which focuses a row inside the hold.
   useEffect(() => {
-    if (ref.current !== null) {
-      release.current = holdFocusWithin(ref.current);
+    if (panelRef.current !== null) {
+      release.current = holdFocusWithin(panelRef.current);
     }
 
     return () => {
@@ -63,7 +63,7 @@ export const Sheet = ({
         exit.cancel();
       }
     };
-  }, [ref]);
+  }, [panelRef]);
 
   // Stable, since it only reads refs, so the rows under the context do not re-render with the sheet.
   const answer = useCallback<Answer>(
@@ -85,9 +85,7 @@ export const Sheet = ({
         then();
       };
 
-      const panel = ref.current;
-
-      if (reducedMotion() || panel === null || house.current === null) {
+      if (reducedMotion() || panelRef.current === null) {
         exits.current = [];
         close();
 
@@ -95,8 +93,8 @@ export const Sheet = ({
       }
 
       const running = [
-        panel.animate([{ transform: "translateX(100%)" }], exitTiming),
-        house.current.animate([{ opacity: 0 }], exitTiming),
+        panelRef.current.animate([{ transform: "translateX(100%)" }], exitTiming),
+        ...(dimRef.current === null ? [] : [dimRef.current.animate([{ opacity: 0 }], exitTiming)]),
       ];
 
       exits.current = running;
@@ -106,7 +104,7 @@ export const Sheet = ({
         .then(close)
         .catch(() => null);
     },
-    [ref]
+    [panelRef]
   );
 
   useActionHandler(
@@ -122,16 +120,32 @@ export const Sheet = ({
   // Outranks a guard from anything that mounts under the sheet; the spatial search stays inside it.
   useNavigationGuard(() => false, "modal");
 
+  return { panelRef, boundary, dimRef, answer };
+};
+
+/** The house dimmed under a sheet. */
+const Dim = ({ ref }: { readonly ref: RefObject<HTMLDivElement | null> }) => (
+  <div
+    ref={ref}
+    aria-hidden="true"
+    className="bg-house/50 animate-house-down absolute inset-0 z-20"
+  />
+);
+
+/**
+ * A raised panel from the right over a dimmed house, headed with the boxed section head; settings,
+ * the exit sheet and the old library ask with it. Its owner focuses a row once it mounts. Its rows
+ * are `SheetAction`s, so it can exit before it closes.
+ */
+export const Sheet = ({ title, focusKey, onClose, children }: SheetProps) => {
+  const { panelRef, boundary, dimRef, answer } = useSheet(focusKey, onClose);
+
   return (
     <>
-      <div
-        ref={house}
-        aria-hidden="true"
-        className="bg-house/50 animate-house-down absolute inset-0 z-20"
-      />
+      <Dim ref={dimRef} />
       <FocusContext.Provider value={boundary}>
         <section
-          ref={ref}
+          ref={panelRef}
           aria-label={title}
           className="bg-ink-raised pr-safe-x py-safe-y animate-wings-in absolute inset-y-0 right-0 z-20 flex w-[46rem] flex-col gap-6 pl-12 shadow-[-1.5rem_0_4rem_var(--color-shade)]"
         >
@@ -167,5 +181,91 @@ export const SheetAction = ({
         answer(then, closes);
       }}
     />
+  );
+};
+
+/**
+ * The stage's side sheet, a2's: narrower, headed with the shelf's head, and its rows `SheetLine`s
+ * on one Dock, so a single paper highlight slides between them. It dims the house only when `dim`
+ * asks; a2's season sheet leaves the page as it is.
+ */
+export const StageSheet = ({
+  title,
+  focusKey,
+  onClose,
+  dim = false,
+  children,
+}: SheetProps & { readonly dim?: boolean }) => {
+  const { panelRef, boundary, dimRef, answer } = useSheet(focusKey, onClose);
+
+  return (
+    <>
+      {dim ? <Dim ref={dimRef} /> : null}
+      <FocusContext.Provider value={boundary}>
+        <section
+          ref={panelRef}
+          aria-label={title}
+          className="bg-ink-raised pr-safe-x py-safe-y animate-wings-in absolute inset-y-0 right-0 z-20 flex w-[40rem] flex-col gap-6 pl-12 shadow-[-1.5rem_0_4rem_var(--color-shade)]"
+        >
+          <ShelfHead>{title}</ShelfHead>
+          <div data-dock="sheet" className="-mx-3 flex min-h-0 flex-col overflow-hidden px-3 py-2">
+            <AnswerContext value={answer}>{children}</AnswerContext>
+          </div>
+        </section>
+      </FocusContext.Provider>
+    </>
+  );
+};
+
+/**
+ * A stage sheet's row: a Dock line, a finer line than the list's 4.5rem, so twelve seasons and
+ * Specials stand in one sheet. `current` is the choice showing, set in full paper. Its press runs
+ * `then` as `SheetAction`'s does.
+ */
+export const SheetLine = ({
+  focusKey,
+  label,
+  current,
+  then,
+  closes = true,
+  onFocus,
+  children,
+}: {
+  readonly focusKey: string;
+  readonly label: string;
+  readonly current: boolean;
+  readonly then: () => void;
+  readonly closes?: boolean;
+  readonly onFocus?: () => void;
+  readonly children: ReactNode;
+}) => {
+  const answer = use(AnswerContext);
+
+  const { ref } = useFocusable<object, HTMLButtonElement>({
+    focusKey,
+    onFocus: ({ node }) => {
+      node.scrollIntoView({ block: "nearest" });
+      onFocus?.();
+    },
+  });
+
+  return (
+    <button
+      ref={ref}
+      type="button"
+      data-af="line"
+      // The sheet's hold finds what may take focus by this.
+      data-focus-key={focusKey}
+      aria-current={current ? "true" : undefined}
+      aria-label={label}
+      onClick={() => {
+        answer(then, closes);
+      }}
+      className={`flex min-h-[3.75rem] w-full shrink-0 items-center gap-6 px-4 text-left ${
+        current ? "text-paper" : "text-paper-dim"
+      }`}
+    >
+      {children}
+    </button>
   );
 };

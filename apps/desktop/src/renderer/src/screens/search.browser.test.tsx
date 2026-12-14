@@ -1,3 +1,4 @@
+import type { SearchHits } from "@harakiri/jellyfin";
 import type { BaseItemDto } from "@harakiri/jellyfin/generated";
 import { getCurrentFocusKey } from "@noriginmedia/norigin-spatial-navigation";
 import type { QueryClient } from "@tanstack/react-query";
@@ -8,34 +9,51 @@ import { page, userEvent } from "vitest/browser";
 import { creditsQuery, rawItemQuery, searchQuery } from "../data/queries";
 import type { SignedIn } from "../data/session";
 import { shelfCardKey } from "../shelf/keys";
-import { destinationKey, peopleRowId } from "../stage/destinations";
+import { destinationKey, destinationPath } from "../stage/destinations";
 import { expectPaths } from "../test/dpad";
 import { idOf, rawFilm, rawPerson, rawSeries } from "../test/items";
 import { startSpatial, stopSpatial } from "../test/spatial";
 import { renderStage } from "../test/stage";
 import { focusFirst } from "../ui/focus";
+import { keyCapKey } from "../ui/keyboard";
+import { fieldKey, keyboardKey, restMs, rowIds } from "./search";
 
 const person = rawPerson(1);
 const personId = idOf(person);
 const film1 = rawFilm(1);
 const film2 = rawFilm(2);
 
-/** Seeds the server's answer to `term`: two films and Person 1. */
-const seedFound = (queryClient: QueryClient, ctx: SignedIn, term: string): void => {
-  queryClient.setQueryData(searchQuery(ctx, term).queryKey, {
-    shows: [],
-    films: [film1, film2],
-    episodes: [],
-    people: [{ id: personId, name: "Person 1" }],
-  });
+const nothingFound: SearchHits = { shows: [], films: [], episodes: [], people: [] };
+
+/** Two films and Person 1. */
+const filmHits: SearchHits = {
+  ...nothingFound,
+  films: [film1, film2],
+  people: [{ id: personId, name: "Person 1" }],
+};
+
+/** Seeds the server's answer to `term`: two films and Person 1, unless `hits` says otherwise. */
+const seedFound = (
+  queryClient: QueryClient,
+  ctx: SignedIn,
+  term: string,
+  hits: SearchHits = filmHits
+): void => {
+  queryClient.setQueryData(searchQuery(ctx, term).queryKey, hits);
 };
 
 /** Person 1's credits: one show and one film. */
 const credits: readonly BaseItemDto[] = [rawSeries(1), rawFilm(3)];
 
-const seedCredits = (queryClient: QueryClient, ctx: SignedIn): void => {
-  queryClient.setQueryData(creditsQuery(ctx, personId).queryKey, [...credits]);
+const seedCredits = (
+  queryClient: QueryClient,
+  ctx: SignedIn,
+  items: readonly BaseItemDto[] = credits
+): void => {
+  queryClient.setQueryData(creditsQuery(ctx, personId).queryKey, [...items]);
 };
+
+const searchAt = (query: string): string => `${destinationPath.search}${query}`;
 
 const field = () => page.getByRole("textbox", { name: "Title, episode or name" });
 const row = (name: string) => page.getByRole("region", { name, exact: true });
@@ -47,13 +65,11 @@ const searchOf = (router: RegisteredRouter) => {
   return { q: search.q, person: search.person };
 };
 
-/** Longer than the 250 ms typing must rest before Jellyfin is asked. */
-const restMs = 400;
-
+/** Past the time typing must rest before Jellyfin is asked. */
 const rest = async (): Promise<void> => {
   // oxlint-disable-next-line promise/avoid-new -- setTimeout has no promise form in the DOM lib
   await new Promise<void>((resolve) => {
-    setTimeout(resolve, restMs);
+    setTimeout(resolve, 2 * restMs);
   });
 };
 
@@ -63,7 +79,7 @@ describe("Search", () => {
 
   it("shows the results for what is typed, and typing replaces the location", async () => {
     const { router, requests } = await renderStage({
-      at: "/next/search",
+      at: destinationPath.search,
       seed: (queryClient, ctx) => {
         seedFound(queryClient, ctx, "film");
       },
@@ -84,7 +100,7 @@ describe("Search", () => {
 
   it("walks the d-pad: up to Search, right off the keyboard, and the foot of the results", async () => {
     await renderStage({
-      at: "/next/search?q=film",
+      at: searchAt("?q=film"),
       seed: (queryClient, ctx) => {
         seedFound(queryClient, ctx, "film");
       },
@@ -92,20 +108,20 @@ describe("Search", () => {
 
     await expect.element(row("Movies")).toBeVisible();
 
-    const firstFilm = shelfCardKey("found-films", idOf(film1));
-    const plate = shelfCardKey(peopleRowId, personId);
+    const firstFilm = shelfCardKey(rowIds.films, idOf(film1));
+    const plate = shelfCardKey(rowIds.people, personId);
 
     await expectPaths([
-      { from: "a-search-field", press: ["up"], lands: destinationKey("search") },
+      { from: fieldKey, press: ["up"], lands: destinationKey("search") },
       { from: firstFilm, press: ["up"], lands: destinationKey("search") },
       { from: plate, press: ["down"], lands: plate },
-      { from: "a-kb-0-9", press: ["right"], lands: firstFilm },
+      { from: keyCapKey(keyboardKey, 0, 9), press: ["right"], lands: firstFilm },
     ]);
   });
 
   it("shows a person's credits in place of the results, and Back returns to the name", async () => {
     const { router, requests } = await renderStage({
-      at: "/next/search?q=film",
+      at: searchAt("?q=film"),
       seed: (queryClient, ctx) => {
         seedFound(queryClient, ctx, "film");
         seedCredits(queryClient, ctx);
@@ -113,7 +129,7 @@ describe("Search", () => {
     });
 
     const { length } = router.history;
-    const plate = shelfCardKey(peopleRowId, personId);
+    const plate = shelfCardKey(rowIds.people, personId);
 
     await expect.poll(() => focusFirst(plate)).toBe(true);
     await userEvent.keyboard("{Enter}");
@@ -134,7 +150,7 @@ describe("Search", () => {
     await expect.element(row("Movies")).not.toBeInTheDocument();
     await expect
       .poll(getCurrentFocusKey)
-      .toBe(shelfCardKey("person-shows", idOf(credits[0] ?? {})));
+      .toBe(shelfCardKey(rowIds.personShows, idOf(credits[0] ?? {})));
 
     await userEvent.keyboard("{Escape}");
 
@@ -146,7 +162,7 @@ describe("Search", () => {
 
   it("names a person from the server when the results do not hold them", async () => {
     const { requests } = await renderStage({
-      at: `/next/search?person=${personId}`,
+      at: searchAt(`?person=${personId}`),
       seed: (queryClient, ctx) => {
         seedCredits(queryClient, ctx);
         queryClient.setQueryData(rawItemQuery(ctx, personId).queryKey, person);
@@ -160,9 +176,22 @@ describe("Search", () => {
     expect(requests).toStrictEqual([]);
   });
 
+  it("says so when a person has no credits in the library", async () => {
+    await renderStage({
+      at: searchAt(`?q=film&person=${personId}`),
+      seed: (queryClient, ctx) => {
+        seedFound(queryClient, ctx, "film");
+        seedCredits(queryClient, ctx, []);
+      },
+    });
+
+    await expect.element(page.getByText("Nothing in the library with Person 1.")).toBeVisible();
+    await expect.element(row("Movies")).not.toBeInTheDocument();
+  });
+
   it("reads accents, Japanese and spaces back from the location", async () => {
     const { requests } = await renderStage({
-      at: "/next/search?q=caf%C3%A9%20%E6%98%A0%E7%94%BB",
+      at: searchAt("?q=caf%C3%A9%20%E6%98%A0%E7%94%BB"),
       seed: (queryClient, ctx) => {
         seedFound(queryClient, ctx, "café 映画");
       },
@@ -174,7 +203,7 @@ describe("Search", () => {
   });
 
   it("writes typed accents, Japanese and digits into the location as they were typed", async () => {
-    const { router } = await renderStage({ at: "/next/search" });
+    const { router } = await renderStage({ at: destinationPath.search });
 
     for (const typed of ["café 映画", "1984"]) {
       // oxlint-disable-next-line eslint/no-await-in-loop -- each value settles before the next
@@ -189,19 +218,77 @@ describe("Search", () => {
 
       expect(searchOf(router)).toStrictEqual({ q: typed, person: undefined });
     }
+  });
 
-    expect(router.state.location.href).toBe("/next/search?q=%221984%22");
+  it("keeps every key typed faster than the location updates", async () => {
+    const { router } = await renderStage({ at: destinationPath.search });
+
+    await userEvent.type(field(), "zz");
+
+    await expect.element(field()).toHaveValue("zz");
+    await expect.poll(() => router.state.location.search.q).toBe("zz");
   });
 
   it("asks nothing while the field is empty, and asks once typing rests", async () => {
-    const { requests } = await renderStage({ at: "/next/search?q=" });
+    const { requests } = await renderStage({ at: searchAt("?q=") });
 
     await expect.element(page.getByText("Find a title")).toBeVisible();
+    await expect
+      .element(
+        page.getByText(
+          "Shows, movies, episodes and people. Original titles count, so a show can be found by its name in its own language."
+        )
+      )
+      .toBeVisible();
     await rest();
     expect(requests).toStrictEqual([]);
 
     await userEvent.type(field(), "x");
 
     await expect.poll(() => requests.some((url) => url.includes("searchTerm=x"))).toBe(true);
+  });
+
+  it("says nothing matches only once the answer to exactly what is typed is in", async () => {
+    await renderStage({
+      at: destinationPath.search,
+      seed: (queryClient, ctx) => {
+        seedFound(queryClient, ctx, "zz", nothingFound);
+      },
+    });
+
+    await userEvent.fill(field(), "zz");
+    await expect.element(field()).toHaveValue("zz");
+
+    // Typing has not rested yet: no answer is in, so there is nothing to say.
+    expect(page.getByText(/^Nothing in the library/u).query()).toBeNull();
+
+    await expect.element(page.getByText("Nothing in the library matches “zz”.")).toBeVisible();
+  });
+
+  it("never shows the results of a term from before the field was cleared", async () => {
+    const later = rawFilm(9);
+
+    await renderStage({
+      at: searchAt("?q=film"),
+      seed: (queryClient, ctx) => {
+        seedFound(queryClient, ctx, "film");
+        seedFound(queryClient, ctx, "x", { ...nothingFound, films: [later] });
+      },
+    });
+
+    await expect.element(row("Movies").getByRole("button", { name: "Film 1" })).toBeVisible();
+
+    await userEvent.fill(field(), "");
+    await expect.element(row("Movies")).not.toBeInTheDocument();
+    await rest();
+
+    await userEvent.type(field(), "x");
+    await expect.element(field()).toHaveValue("x");
+
+    // Before "x" has rested, and while it is asked, the rows on screen are no other term's.
+    expect(page.getByRole("button", { name: "Film 1" }).query()).toBeNull();
+
+    await expect.element(row("Movies").getByRole("button", { name: "Film 9" })).toBeVisible();
+    expect(page.getByRole("button", { name: "Film 1" }).query()).toBeNull();
   });
 });

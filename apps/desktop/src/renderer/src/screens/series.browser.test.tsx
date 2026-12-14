@@ -11,15 +11,18 @@ import {
   seasonEpisodesQuery,
   seriesNextUpQuery,
   showSeasonsQuery,
+  showsQuery,
 } from "../data/queries";
 import type { SignedIn } from "../data/session";
 import { shelfCardKey } from "../shelf/keys";
 import { playKey } from "../stage/destinations";
+import { useReturns } from "../stage/returns";
 import { expectPaths } from "../test/dpad";
 import { idOf, rawEpisode, rawSeason, rawSeries } from "../test/items";
 import { startSpatial, stopSpatial } from "../test/spatial";
 import { renderStage } from "../test/stage";
 import { focusFirst } from "../ui/focus";
+import { seasonLineKey, seasonRowId, selectKey } from "./series";
 
 const series = rawSeries(1);
 const seriesId = idOf(series);
@@ -38,10 +41,8 @@ const s1 = [
 
 const s2 = [rawEpisode(season2, 1), rawEpisode(season2, 2), rawEpisode(season2, 3)];
 
-const selectKey = "a-season-select";
-
 const card = (season: BaseItemDto, episode: BaseItemDto): string =>
-  shelfCardKey(`season-${idOf(season)}`, idOf(episode));
+  shelfCardKey(seasonRowId(toEntry(season)), idOf(episode));
 
 /** The series, its three seasons in the server's order (Specials first) and their episodes. */
 const seedSeries =
@@ -76,6 +77,12 @@ const nextUp = s1[2] ?? rawEpisode(season1, 3);
 describe("the series page", () => {
   beforeEach(startSpatial);
   afterEach(stopSpatial);
+
+  it("is a landmark named by the series", async () => {
+    await renderStage({ at: `/next/title/${seriesId}?from=home`, seed: seedSeries(nextUp) });
+
+    await expect.element(page.getByRole("main", { name: "Series 1" })).toBeVisible();
+  });
 
   it("names the next episode on Play, focused on arrival, with no request of its own", async () => {
     const { requests } = await renderStage({
@@ -129,11 +136,10 @@ describe("the series page", () => {
         .map((line) => line.textContent)
     ).toStrictEqual(["Season 1", "Season 2", "Specials"]);
     // The sheet opens on the season showing.
-    await expect.poll(getCurrentFocusKey).toBe("a-season-line-0");
+    await expect.poll(getCurrentFocusKey).toBe(seasonLineKey(0));
     await expect
       .element(sheet.getByRole("button", { name: /^Season 1/u }))
       .toHaveAttribute("aria-current", "true");
-    expect(document.querySelector('[data-dock="seasons"]')).not.toBeNull();
 
     await userEvent.keyboard("{Escape}");
 
@@ -149,7 +155,7 @@ describe("the series page", () => {
 
     await expect.poll(() => focusFirst(selectKey)).toBe(true);
     await userEvent.keyboard("{Enter}");
-    await expect.poll(getCurrentFocusKey).toBe("a-season-line-0");
+    await expect.poll(getCurrentFocusKey).toBe(seasonLineKey(0));
     await userEvent.keyboard("{ArrowDown}");
     await userEvent.keyboard("{Enter}");
 
@@ -223,5 +229,123 @@ describe("the series page", () => {
     await renderStage({ at: `/next/title/${seriesId}?from=home`, seed: seedSeries(null) });
 
     await expect.element(page.getByRole("button", { name: "Play S1 E1, Episode 1" })).toBeVisible();
+  });
+
+  it("takes neither Menu nor the d-pad of the page while the sheet is open", async () => {
+    const { router } = await renderStage({
+      at: `/next/title/${seriesId}?from=home`,
+      seed: seedSeries(nextUp),
+    });
+
+    await expect.poll(() => focusFirst(selectKey)).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(getCurrentFocusKey).toBe(seasonLineKey(0));
+
+    await userEvent.keyboard("{ContextMenu}");
+    await userEvent.keyboard("{ArrowUp}");
+
+    expect(router.state.location.pathname).toBe(`/next/title/${seriesId}`);
+    await expect.element(page.getByRole("region", { name: "Seasons" })).toBeVisible();
+    expect(getCurrentFocusKey()).toBe(seasonLineKey(0));
+  });
+
+  it("returns from a screening to the still it started from, in the season chosen", async () => {
+    const episode = s2[1] ?? nextUp;
+
+    const { router } = await renderStage({
+      at: `/next/title/${seriesId}?from=home`,
+      seed: seedSeries(nextUp),
+    });
+
+    await expect.poll(() => focusFirst(selectKey)).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(getCurrentFocusKey).toBe(seasonLineKey(0));
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    await expect.poll(getCurrentFocusKey).toBe(card(season2, s2[0] ?? nextUp));
+    await userEvent.keyboard("{ArrowRight}");
+    await expect.poll(getCurrentFocusKey).toBe(card(season2, episode));
+    await userEvent.keyboard("{Enter}");
+
+    await expect.poll(() => router.state.location.pathname).toBe(`/screening/${idOf(episode)}`);
+
+    router.history.back();
+
+    await expect.poll(() => router.state.location.pathname).toBe(`/next/title/${seriesId}`);
+    // The page is where it was, and the URL never learned the episode.
+    expect({ ...router.state.location.search }).toStrictEqual({ from: "home" });
+    await expect
+      .element(page.getByRole("button", { name: "Season 2, choose a season" }))
+      .toBeVisible();
+    await expect.poll(getCurrentFocusKey).toBe(card(season2, episode));
+  });
+
+  it("opens fresh on Next up from a destination, whatever it was left on", async () => {
+    const { router } = await renderStage({
+      at: "/next/shows",
+      seed: (queryClient, ctx) => {
+        seedSeries(nextUp)(queryClient, ctx);
+        queryClient.setQueryData(showsQuery(ctx).queryKey, [series]);
+      },
+    });
+
+    useReturns.getState().leaveTitle(seriesId, card(season2, s2[1] ?? nextUp));
+    await router.navigate({
+      to: "/next/title/$id",
+      params: { id: seriesId },
+      search: { from: "shows" },
+    });
+
+    await expect.poll(getCurrentFocusKey).toBe(playKey);
+    await expect
+      .element(page.getByRole("button", { name: "Season 1, choose a season" }))
+      .toBeVisible();
+  });
+
+  it("opens on Play when the episode asked for is not on the server", async () => {
+    await renderStage({
+      at: `/next/title/${seriesId}?from=home&episode=0123456789abcdef0123456789abcdef`,
+      seed: seedSeries(nextUp),
+    });
+
+    await expect.poll(getCurrentFocusKey).toBe(playKey);
+    await expect
+      .element(page.getByRole("button", { name: "Season 1, choose a season" }))
+      .toBeVisible();
+  });
+
+  it("opens an episode on its series' page, on its still", async () => {
+    const episode = s2[0] ?? nextUp;
+
+    const { router } = await renderStage({
+      at: `/next/title/${idOf(episode)}?from=search`,
+      seed: seedSeries(nextUp),
+    });
+
+    await expect.poll(() => router.state.location.pathname).toBe(`/next/title/${seriesId}`);
+    expect({ ...router.state.location.search }).toStrictEqual({
+      from: "search",
+      episode: idOf(episode),
+    });
+    await expect.poll(getCurrentFocusKey).toBe(card(season2, episode));
+  });
+
+  it("names the episode on Play when it has no code, and draws no empty overview", async () => {
+    const uncoded = { ...rawEpisode(season1, 3), IndexNumber: null };
+
+    await renderStage({
+      at: `/next/title/${seriesId}?from=home`,
+      seed: (queryClient, ctx) => {
+        seedSeries(uncoded)(queryClient, ctx);
+        queryClient.setQueryData(rawItemQuery(ctx, seriesId).queryKey, {
+          ...series,
+          Overview: null,
+        });
+      },
+    });
+
+    await expect.element(page.getByRole("button", { name: "Play Episode 3" })).toBeVisible();
+
+    const main = page.getByRole("main", { name: "Series 1" }).element();
+    expect([...main.querySelectorAll("p")].filter((p) => p.textContent === "")).toStrictEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 import { ItemId } from "@harakiri/jellyfin";
 import { describe, expect, it } from "vitest";
 
-import { isShelfCardKey, shelfCardKey, shelfRowKey } from "./keys";
+import { isShelfCardKey, shelfCardKey, shelfRowKey, shelfRowOfCard } from "./keys";
 
 const film = ItemId.parse("0123456789abcdef0123456789abcdef");
 
@@ -14,5 +14,13 @@ describe("shelf focus keys", () => {
     expect(
       [shelfCardKey("r", film), shelfRowKey("r"), "a-play", null].map(isShelfCardKey)
     ).toStrictEqual([true, false, false, false]);
+  });
+
+  it("reads the row a card's key sits in, and nothing from any other key", () => {
+    expect(
+      [shelfCardKey("found-films", film), shelfRowKey("found-films"), "a-play", null].map(
+        shelfRowOfCard
+      )
+    ).toStrictEqual(["found-films", null, null, null]);
   });
 });

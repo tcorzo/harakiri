@@ -15,13 +15,23 @@ import {
 } from "../data/queries";
 import { signedIn } from "../data/session";
 import type { SignedIn } from "../data/session";
+import { launcherAddKey } from "../launcher/launcher-card";
 import { launcherStatusQuery } from "../launcher/queries";
 import { shelfCardKey } from "../shelf/keys";
+import {
+  destinationKey,
+  destinationPath,
+  detailsKey,
+  playKey,
+  settingsKey,
+} from "../stage/destinations";
 import { expectPaths } from "../test/dpad";
 import { idOf, rawFilm, rawSeries } from "../test/items";
 import { startSpatial, stopSpatial } from "../test/spatial";
-import { renderStage, stageSession } from "../test/stage";
+import { renderStage, stageSession, titleAt } from "../test/stage";
 import { focusFirst } from "../ui/focus";
+import { rootRem } from "../ui/marks";
+import { heroBarKey, heroFilmKey, homeLayout, homeRowIds } from "./home";
 
 const range = (from: number, count: number): number[] =>
   Array.from({ length: count }, (_, at) => from + at);
@@ -42,14 +52,18 @@ const onStage = rawFilm(1, { ...pictured, resume: 0.25 });
 const firstResume = rawFilm(11, { resume: 0.5 });
 const secondResume = rawFilm(12, { resume: 0.3 });
 const firstRecent = rawFilm(21);
+const firstShow = rawSeries(1);
+const firstFilm = rawFilm(31);
 
 const library: Library = {
   featured: [onStage, rawFilm(2, pictured), rawFilm(3, pictured)],
   resume: [firstResume, secondResume],
   recent: [firstRecent, ...range(22, 3).map((n) => rawFilm(n))],
-  shows: range(1, 4).map((n) => rawSeries(n)),
-  films: range(31, 4).map((n) => rawFilm(n)),
+  shows: [firstShow, ...range(2, 3).map((n) => rawSeries(n))],
+  films: [firstFilm, ...range(32, 3).map((n) => rawFilm(n))],
 };
+
+const empty: Library = { featured: [], resume: [], recent: [], shows: [], films: [] };
 
 /** Seeds every query Home reads, and the title pages the test opens. */
 const seedHome =
@@ -67,9 +81,10 @@ const seedHome =
     }
   };
 
-const resumeCard = (item: BaseItemDto): string => shelfCardKey("home-resume", idOf(item));
-const recentCard = (item: BaseItemDto): string => shelfCardKey("home-recent", idOf(item));
-const filmCard = (item: BaseItemDto): string => shelfCardKey("home-films", idOf(item));
+const resumeCard = (item: BaseItemDto): string => shelfCardKey(homeRowIds.resume, idOf(item));
+const recentCard = (item: BaseItemDto): string => shelfCardKey(homeRowIds.recent, idOf(item));
+const showCard = (item: BaseItemDto): string => shelfCardKey(homeRowIds.shows, idOf(item));
+const filmCard = (item: BaseItemDto): string => shelfCardKey(homeRowIds.films, idOf(item));
 
 const rowNames = (): (string | null)[] =>
   page
@@ -77,6 +92,13 @@ const rowNames = (): (string | null)[] =>
     .getByRole("region")
     .elements()
     .map((region) => region.getAttribute("aria-label"));
+
+const settle = async (ms: number): Promise<void> => {
+  // oxlint-disable-next-line promise/avoid-new -- setTimeout has no promise form in the DOM lib
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+};
 
 describe("Home", () => {
   beforeEach(() => {
@@ -90,9 +112,9 @@ describe("Home", () => {
   });
 
   it("sets the carousel over the four rows, in order", async () => {
-    const { requests } = await renderStage({ at: "/next/library", seed: seedHome(library) });
+    const { requests } = await renderStage({ at: destinationPath.home, seed: seedHome(library) });
 
-    await expect.poll(getCurrentFocusKey).toBe("a-play");
+    await expect.poll(getCurrentFocusKey).toBe(playKey);
     await expect.element(page.getByRole("region", { name: "Movies" })).toBeInTheDocument();
 
     expect(rowNames()).toStrictEqual([
@@ -106,26 +128,26 @@ describe("Home", () => {
   });
 
   it("walks the d-pad from the carousel to the rows and the top line", async () => {
-    await renderStage({ at: "/next/library", seed: seedHome(library) });
+    await renderStage({ at: destinationPath.home, seed: seedHome(library) });
 
     await expectPaths([
-      { from: "a-play", press: ["up"], lands: "a-dest-search" },
-      { from: "a-details", press: ["up"], lands: "a-dest-shows" },
-      { from: "a-dest-home", press: ["down"], lands: "a-play" },
-      { from: "a-settings", press: ["down"], lands: "a-play" },
-      { from: "a-play", press: ["left"], lands: "a-play" },
-      { from: "a-details", press: ["right"], lands: "a-details" },
-      { from: "a-play", press: ["down"], lands: "a-hero-0" },
-      { from: "a-hero-0", press: ["down"], lands: resumeCard(firstResume) },
-      { from: resumeCard(firstResume), press: ["up"], lands: "a-hero-0" },
-      { from: "a-hero-0", press: ["up"], lands: "a-play" },
+      { from: playKey, press: ["up"], lands: destinationKey("search") },
+      { from: detailsKey, press: ["up"], lands: destinationKey("shows") },
+      { from: destinationKey("home"), press: ["down"], lands: playKey },
+      { from: settingsKey, press: ["down"], lands: playKey },
+      { from: playKey, press: ["left"], lands: playKey },
+      { from: detailsKey, press: ["right"], lands: detailsKey },
+      { from: playKey, press: ["down"], lands: heroFilmKey(0) },
+      { from: heroFilmKey(0), press: ["down"], lands: resumeCard(firstResume) },
+      { from: resumeCard(firstResume), press: ["up"], lands: heroFilmKey(0) },
+      { from: heroFilmKey(0), press: ["up"], lands: playKey },
     ]);
   });
 
   it("plays the film on stage from its resume point, with the title page after it", async () => {
-    const { router } = await renderStage({ at: "/next/library", seed: seedHome(library) });
+    const { router } = await renderStage({ at: destinationPath.home, seed: seedHome(library) });
 
-    await expect.poll(getCurrentFocusKey).toBe("a-play");
+    await expect.poll(getCurrentFocusKey).toBe(playKey);
     await userEvent.keyboard("{Enter}");
 
     await expect.poll(() => router.state.location.pathname).toBe(`/screening/${idOf(onStage)}`);
@@ -134,24 +156,22 @@ describe("Home", () => {
 
   it("lands on Play when the card a title was opened from has left its row", async () => {
     const { router, queryClient } = await renderStage({
-      at: "/next/library",
+      at: destinationPath.home,
       seed: seedHome(library),
     });
 
     await expect.poll(() => focusFirst(resumeCard(secondResume))).toBe(true);
     await expect.poll(getCurrentFocusKey).toBe(resumeCard(secondResume));
     await userEvent.keyboard("{Enter}");
-    await expect
-      .poll(() => router.state.location.pathname)
-      .toBe(`/next/title/${idOf(secondResume)}`);
+    await expect.poll(() => router.state.location.pathname).toBe(titleAt(idOf(secondResume)));
 
     // Played to the end while its page was open: it leaves Continue Watching.
     queryClient.setQueryData(continueWatchingQuery(signedIn(stageSession)).queryKey, [firstResume]);
     await userEvent.keyboard("{Escape}");
 
-    await expect.poll(() => router.state.location.pathname).toBe("/next/library");
-    await expect.poll(getCurrentFocusKey).toBe("a-play");
-    await expectPaths([{ from: "a-play", press: ["down"], lands: "a-hero-0" }]);
+    await expect.poll(() => router.state.location.pathname).toBe(destinationPath.home);
+    await expect.poll(getCurrentFocusKey).toBe(playKey);
+    await expectPaths([{ from: playKey, press: ["down"], lands: heroFilmKey(0) }]);
   });
 
   it("returns to a card deep in a long row", async () => {
@@ -160,7 +180,7 @@ describe("Home", () => {
     const deep = rawFilm(130);
 
     const { router } = await renderStage({
-      at: "/next/library",
+      at: destinationPath.home,
       seed: seedHome({ ...library, films }),
     });
 
@@ -172,30 +192,76 @@ describe("Home", () => {
       },
     ]);
     await userEvent.keyboard("{Enter}");
-    await expect.poll(() => router.state.location.pathname).toBe(`/next/title/${idOf(deep)}`);
+    await expect.poll(() => router.state.location.pathname).toBe(titleAt(idOf(deep)));
     await userEvent.keyboard("{Escape}");
 
-    await expect.poll(() => router.state.location.pathname).toBe("/next/library");
+    await expect.poll(() => router.state.location.pathname).toBe(destinationPath.home);
     await expect.poll(getCurrentFocusKey).toBe(filmCard(deep));
   });
 
   it("shows a single film with no bar, and leaves out an empty Continue Watching", async () => {
     await renderStage({
-      at: "/next/library",
+      at: destinationPath.home,
       seed: seedHome({ ...library, featured: library.featured.slice(0, 1), resume: [] }),
     });
 
-    await expect.poll(getCurrentFocusKey).toBe("a-play");
+    await expect.poll(getCurrentFocusKey).toBe(playKey);
     await expect.element(page.getByRole("region", { name: "Movies" })).toBeInTheDocument();
 
-    expect(doesFocusableExist("a-hero-bar")).toBe(false);
+    expect(doesFocusableExist(heroBarKey)).toBe(false);
     expect(rowNames()).not.toContain("Continue Watching");
-    await expectPaths([{ from: "a-play", press: ["down"], lands: recentCard(firstRecent) }]);
+    await expectPaths([{ from: playKey, press: ["down"], lands: recentCard(firstRecent) }]);
+  });
+
+  it("sets the rows with no film for the stage, and the crane leads down into them", async () => {
+    await renderStage({
+      at: destinationPath.home,
+      seed: seedHome({ ...empty, shows: library.shows }),
+    });
+
+    await expect.element(page.getByRole("region", { name: "Shows" })).toBeInTheDocument();
+    expect(rowNames()).toStrictEqual(["Shows"]);
+
+    await expect.poll(getCurrentFocusKey).toBe(destinationKey("home"));
+    await expectPaths([
+      { from: destinationKey("home"), press: ["down"], lands: showCard(firstShow) },
+    ]);
+  });
+
+  it("keeps the row focus is in active when Continue Watching arrives above it", async () => {
+    const { queryClient } = await renderStage({
+      at: destinationPath.home,
+      seed: seedHome({ ...library, resume: [] }),
+    });
+
+    const movies = page.getByRole("region", { name: "Movies" });
+    const top = (): number => movies.element().getBoundingClientRect().top;
+    const anchor = homeLayout.anchorRem * rootRem();
+
+    await expect.poll(() => focusFirst(filmCard(firstFilm))).toBe(true);
+    await expect.poll(top).toBeCloseTo(anchor, 0);
+
+    queryClient.setQueryData(continueWatchingQuery(signedIn(stageSession)).queryKey, [
+      firstResume,
+      secondResume,
+    ]);
+
+    await expect
+      .element(page.getByRole("region", { name: "Continue Watching" }))
+      .toBeInTheDocument();
+    // Long enough for a slide to another row to finish.
+    await settle(homeLayout.slideMs + 300);
+
+    expect(top()).toBeCloseTo(anchor, 0);
+    expect(getCurrentFocusKey()).toBe(filmCard(firstFilm));
+    await expect
+      .element(movies.getByRole("button", { name: "Film 31" }))
+      .toHaveAttribute("data-af-lit");
   });
 
   it("gives the launcher card focus before Play, and Play once it is answered", async () => {
     await renderStage({
-      at: "/next/library",
+      at: destinationPath.home,
       seed: seedHome({
         ...library,
         launcher: {
@@ -207,11 +273,11 @@ describe("Home", () => {
       }),
     });
 
-    await expect.poll(getCurrentFocusKey).toBe("launcher-add");
+    await expect.poll(getCurrentFocusKey).toBe(launcherAddKey);
     await userEvent.keyboard("{ArrowRight}");
     await expect.poll(getCurrentFocusKey).toBe("launcher-not-now");
     await userEvent.keyboard("{Enter}");
 
-    await expect.poll(getCurrentFocusKey).toBe("a-play");
+    await expect.poll(getCurrentFocusKey).toBe(playKey);
   });
 });
