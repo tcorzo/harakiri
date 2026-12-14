@@ -1,6 +1,7 @@
 import { noop } from "es-toolkit";
-import { useEffect, useReducer, useSyncExternalStore } from "react";
+import { useEffect, useReducer } from "react";
 
+import { useReducedMotion } from "../ui/reduced-motion";
 import { useLit } from "./lit";
 
 /** How long each featured film holds the stage before the next one takes it. */
@@ -56,20 +57,6 @@ export const settled = (state: HeroCycle, now: number): boolean =>
 
 export const upNext = (index: number, count: number): number | null =>
   count < 2 ? null : (index + 1) % count;
-
-const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
-
-const subscribeReducedMotion = (onChange: () => void): (() => void) => {
-  const list = window.matchMedia(reducedMotionQuery);
-  list.addEventListener("change", onChange);
-
-  return () => {
-    list.removeEventListener("change", onChange);
-  };
-};
-
-export const useReducedMotion = (): boolean =>
-  useSyncExternalStore(subscribeReducedMotion, () => window.matchMedia(reducedMotionQuery).matches);
 
 /**
  * Advances the featured film once it has held the stage for a whole hold. Moving between the hero's

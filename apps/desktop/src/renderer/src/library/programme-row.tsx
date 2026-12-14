@@ -8,8 +8,8 @@ import type { ComponentType, ReactNode } from "react";
 import type { Entry } from "../data/entry";
 import { QuietAction } from "../ui/actions";
 import { Notice, rootRem, SectionHead } from "../ui/marks";
+import { useReducedMotion } from "../ui/reduced-motion";
 import type { CardProps } from "./cards";
-import { useReducedMotion } from "./hero-cycle";
 import { cardKey, rowKey, useLit } from "./lit";
 import type { Section } from "./lit";
 

@@ -14,10 +14,10 @@ import {
   seasonsQuery as seasons,
   sectionsQuery,
   seriesNextUpQuery as seriesNextUp,
-  showQuery as show,
+  showSeasonsQuery as showSeasons,
   showsQuery as shows,
 } from "@harakiri/jellyfin";
-import type { ItemId, PersonHit, ProgrammeSection } from "@harakiri/jellyfin";
+import type { ItemId, PersonHit, ProgrammeSection, SearchHits } from "@harakiri/jellyfin";
 import { getEpisodes } from "@harakiri/jellyfin/generated";
 import type { BaseItemDto } from "@harakiri/jellyfin/generated";
 import { queryOptions } from "@tanstack/react-query";
@@ -71,22 +71,16 @@ export const showsQuery = (ctx: SignedIn) => queryOptions({ ...shows(ctx), selec
 export const continueWatchingQuery = (ctx: SignedIn) =>
   queryOptions({ ...continueWatching(ctx), select: entries });
 
-const showOf = (raw: {
-  readonly series: BaseItemDto;
-  readonly seasons: readonly BaseItemDto[];
-}) => ({
-  series: toEntry(raw.series),
-  seasons: entries(raw.seasons),
-});
+/** A show's seasons in watching order; the series itself is `titleQuery`'s. */
+export const showSeasonsQuery = (ctx: SignedIn, seriesId: ItemId) =>
+  queryOptions({ ...showSeasons(ctx, seriesId), select: entries });
 
-export const showQuery = (ctx: SignedIn, seriesId: ItemId) =>
-  queryOptions({ ...show(ctx, seriesId), select: showOf });
-
-export const seasonEpisodesQuery = (
-  ctx: SignedIn,
-  seriesId: ItemId,
-  season: { readonly id: ItemId; readonly number: number | null }
-) => queryOptions({ ...seasonEpisodes(ctx, seriesId, season), select: entries });
+/** One season's own episodes. A Season entry's `series.season` is its own number. */
+export const seasonEpisodesQuery = (ctx: SignedIn, seriesId: ItemId, season: Entry) =>
+  queryOptions({
+    ...seasonEpisodes(ctx, seriesId, { id: season.id, number: season.series?.season ?? null }),
+    select: entries,
+  });
 
 const entryOrNull = (raw: BaseItemDto | null): Entry | null => (raw === null ? null : toEntry(raw));
 
@@ -102,12 +96,7 @@ export interface SearchResults {
   readonly people: readonly Person[];
 }
 
-const searchResults = (raw: {
-  readonly shows: readonly BaseItemDto[];
-  readonly films: readonly BaseItemDto[];
-  readonly episodes: readonly BaseItemDto[];
-  readonly people: readonly Person[];
-}): SearchResults => ({
+const searchResults = (raw: SearchHits): SearchResults => ({
   shows: entries(raw.shows),
   films: entries(raw.films),
   episodes: entries(raw.episodes),
@@ -173,6 +162,9 @@ export const playedKeys = (ctx: SignedIn, entry: Entry): readonly (readonly unkn
     [...root, "next-episode"],
     [...root, "films"],
     [...root, "shows"],
+    [...root, "latest"],
+    [...root, "search"],
+    [...root, "credits"],
   ];
 
   if (entry.series !== null) {

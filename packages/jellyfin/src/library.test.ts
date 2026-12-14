@@ -23,7 +23,7 @@ import {
   sectionsQuery,
   serverInfoQuery,
   seriesNextUpQuery,
-  showQuery,
+  showSeasonsQuery,
 } from "./library";
 import { createJellyfinClient } from "./session";
 
@@ -155,10 +155,10 @@ describe("library queries", () => {
     ]);
   });
 
-  it("latestQuery asks for recently added films and shows with posters", async () => {
+  it("latestQuery asks for recently added films and shows with every image a stage card draws", async () => {
     await fresh().query(latestQuery(ctx));
     expect(received.map((request) => request.url)).toStrictEqual([
-      `/Items/Latest?userId=${USER}&includeItemTypes=Movie&includeItemTypes=Series&enableImageTypes=Primary&imageTypeLimit=1&limit=16`,
+      `/Items/Latest?userId=${USER}&includeItemTypes=Movie&includeItemTypes=Series&limit=16&${LISTED}`,
     ]);
   });
 
@@ -245,20 +245,19 @@ describe("library queries", () => {
     ]);
   });
 
-  it("showQuery returns the series and its seasons, Specials first and a season without a number last", async () => {
+  it("showSeasonsQuery orders the numbered seasons, then Specials, then a season without a number", async () => {
     routes.set(`/Shows/${SERIES}/Seasons`, {
       Items: [
         { Id: "s2", IndexNumber: 2 },
         { Id: "sx" },
         { Id: "s0", IndexNumber: 0 },
+        { Id: "s10", IndexNumber: 10 },
         { Id: "s1", IndexNumber: 1 },
       ],
     });
-    const { series, seasons } = await fresh().query(showQuery(ctx, SERIES));
-    expect(series.Name).toBe("Fixture Film");
-    expect(seasons.map((season) => season.IndexNumber ?? null)).toStrictEqual([0, 1, 2, null]);
-    expect(received.map((request) => request.url).toSorted()).toStrictEqual([
-      `/Items/${SERIES}?userId=${USER}`,
+    const seasons = await fresh().query(showSeasonsQuery(ctx, SERIES));
+    expect(seasons.map((season) => season.IndexNumber ?? null)).toStrictEqual([1, 2, 10, 0, null]);
+    expect(received.map((request) => request.url)).toStrictEqual([
       `/Shows/${SERIES}/Seasons?userId=${USER}&${LISTED}`,
     ]);
   });

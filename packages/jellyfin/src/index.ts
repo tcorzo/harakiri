@@ -56,10 +56,11 @@ export {
   sectionsQuery,
   serverInfoQuery,
   seriesNextUpQuery,
-  showQuery,
+  showSeasonsQuery,
   showsQuery,
   type LibraryContext,
   type PersonHit,
+  type SearchHits,
   type ProgrammeSection,
 } from "./library";
 

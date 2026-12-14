@@ -1,0 +1,247 @@
+/*
+ * The stage's focus language, applied to every focusable kind, which each control names with
+ * [data-af]:
+ *
+ *   pic      a poster or a still; its picture is the .af-pic inside it
+ *   play     Play and Resume
+ *   word     a compact control set in type or a mark: a quiet action, a nav item, the season select
+ *   line     a full-width list line, a name in search
+ *   letter   a letter on the A–Z rail
+ *   segment  a segment of the carousel's bar under Home's actions
+ *   key      an on-screen keyboard key (the shared keyboard, inside [data-dock="keys"])
+ *
+ * Focus is read from [data-af-lit], which `focus-lit.ts` moves with DOM focus and keeps while the
+ * window is in the background, where Chromium stops matching :focus.
+ *
+ * Two treatments share the work. Lift raises a picture or Play off the page: it grows from its
+ * centre and a soft, wide, dark shadow falls under it. Dock gives everything set in type a shape:
+ * a group marked [data-dock] (the destinations, the keyboard, the seasons) sits on one panel, and
+ * one paper highlight slides between its items; an item that stands alone fills with paper in
+ * place. Neither draws a ring or changes the red. The weights focus settles on are the stage
+ * type's (`stage-type.css`).
+ *
+ * The file is unlayered, so its rules beat Tailwind's utilities layer. That is how it replaces the
+ * shared focus-mark utility and the paper inversions on the stage, and it also means [data-af]'s
+ * `position: relative` and `transition` win over any position or transition utility on a
+ * focusable: set those here, not in a class.
+ */
+
+[data-stage] {
+  --sh: 1.5rem;
+  --af-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --af-drop: oklch(0.02 0.005 40 / 0.95);
+  --dock-pad: 0.375rem;
+  --dock-panel: color-mix(
+    in oklch,
+    color-mix(in oklch, var(--color-paper) 10%, var(--color-ink)) 88%,
+    transparent
+  );
+  --dock-here: color-mix(in oklch, var(--color-paper) 15%, transparent);
+
+  /* ---- Shared ground: no ring, no inversion, one set of transitions ---- */
+
+  & [data-af],
+  & [data-dock="keys"] button {
+    position: relative;
+    outline: none;
+    transition:
+      transform 240ms var(--af-ease),
+      color 200ms linear,
+      opacity 360ms var(--af-ease),
+      background-color 200ms linear,
+      box-shadow 240ms var(--af-ease),
+      font-weight 200ms linear;
+  }
+
+  & .af-pic {
+    position: relative;
+    display: block;
+    border-radius: var(--sh);
+    overflow: clip;
+    transition:
+      transform 320ms var(--af-ease),
+      box-shadow 240ms var(--af-ease);
+  }
+
+  & [data-af="play"],
+  & :is([data-af="word"], [data-af="letter"], [data-af="line"], [data-dock="keys"] button) {
+    border-radius: var(--sh);
+  }
+
+  /* moves to stage/stage.css in Task 4 */
+  /* The red underlines say where you are; on the stage the panel's fill says it instead. */
+  & .stage-top-line [data-af="word"],
+  & [data-dock="destinations"] [data-af="word"] {
+    border-color: transparent;
+  }
+
+  /* ---- Lift: pictures and Play ---- */
+
+  /*
+   * The shadow is the one deliberate break from the flat system, because a lifted card is how
+   * every TV shows focus. The rest of the row does not change.
+   */
+  & :is([data-af="pic"], [data-af="play"])[data-af-lit] {
+    z-index: 2;
+  }
+
+  & [data-af="pic"][data-af-lit] {
+    transform: scale(1.1);
+  }
+
+  & [data-af="play"][data-af-lit] {
+    transform: scale(1.08);
+  }
+
+  & [data-af="pic"][data-af-lit] .af-pic,
+  & [data-af="play"][data-af-lit] {
+    box-shadow: 0 2rem 3rem -1rem var(--af-drop);
+  }
+
+  & [data-af="pic"][data-af-lit] .af-label {
+    color: var(--color-paper);
+  }
+
+  /* ---- Dock: type and marks ---- */
+
+  & [data-dock] {
+    position: relative;
+    isolation: isolate;
+    anchor-scope: --dock-lit, --dock-here;
+  }
+
+  & :is([data-dock="destinations"], [data-dock="keys"]) {
+    padding: var(--dock-pad);
+    border-radius: calc(var(--sh) + var(--dock-pad));
+    background-color: var(--dock-panel);
+  }
+
+  & [data-dock="destinations"] {
+    gap: 0.25rem;
+    margin-bottom: calc(-1 * var(--dock-pad));
+  }
+
+  /* The panel takes its padding from the margin, so the keys stay where they were. */
+  & [data-dock="keys"] {
+    margin: calc(-1 * var(--dock-pad));
+  }
+
+  & [data-dock="destinations"] [data-af="word"].stage-nav-word {
+    padding-inline: 1.25rem;
+  }
+
+  /* The type turns as the highlight arrives, not before it. */
+  & :is([data-dock] [data-af], [data-dock="keys"] button) {
+    transition: color 120ms linear;
+  }
+
+  & [data-af="word"][aria-current="page"] {
+    background-color: var(--dock-here);
+    anchor-name: --dock-here;
+  }
+
+  & [data-dock] [data-af-lit] {
+    anchor-name: --dock-lit;
+  }
+
+  & [data-dock="destinations"] [data-af="word"][aria-current="page"][data-af-lit] {
+    anchor-name: --dock-lit, --dock-here;
+  }
+
+  & [data-dock="keys"] button {
+    border-color: transparent;
+    background-color: transparent;
+  }
+
+  /* The one highlight. It waits where you are, so it enters a group from there. */
+  & [data-dock]::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: anchor(--dock-lit top, anchor(--dock-here top, 50%));
+    bottom: anchor(--dock-lit bottom, anchor(--dock-here bottom, 50%));
+    left: anchor(--dock-lit left, anchor(--dock-here left, 50%));
+    right: anchor(--dock-lit right, anchor(--dock-here right, 50%));
+    border-radius: var(--sh);
+    background-color: var(--color-paper);
+    opacity: 0;
+    transition:
+      top 220ms var(--af-ease),
+      bottom 220ms var(--af-ease),
+      left 220ms var(--af-ease),
+      right 220ms var(--af-ease),
+      opacity 120ms linear;
+  }
+
+  & [data-dock]:has([data-af-lit])::before {
+    opacity: 1;
+  }
+
+  /* An item that stands alone (the crane, the cog, Details, the season select) fills in place. */
+  & :is([data-af="word"], [data-af="line"], [data-af="letter"])[data-af-lit] {
+    z-index: 1;
+    background-clip: padding-box;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  /* A rail letter is a small target: it grows a little, so the fill reads from the couch. */
+  & [data-af="letter"][data-af-lit] {
+    transform: scale(1.1);
+  }
+
+  & [data-af="line"][data-af-lit] * {
+    color: inherit;
+  }
+
+  /* Inside a group the highlight is the fill, so the item itself only turns its type. */
+  & [data-dock] [data-af][data-af-lit] {
+    background-color: transparent;
+    color: var(--color-ink);
+  }
+
+  /* The shared keyboard draws its own focus under :focus (a ring and a grow); on the stage that is retired. */
+  & [data-dock="keys"] button:is(:focus, [data-af-lit]) {
+    z-index: 1;
+    outline-color: transparent;
+    background-color: transparent;
+    color: var(--color-ink);
+    transform: none;
+  }
+
+  /* The field keeps its own focus: the underline turns paper. */
+  & .af-field input:is(:focus, [data-af-lit]) {
+    outline-color: transparent;
+  }
+
+  & .af-field input[data-af-lit] {
+    border-color: var(--color-paper);
+    background-color: transparent;
+  }
+
+  /* moves to stage/stage.css in Task 4 */
+  & .stage-top-line [data-af="word"][data-af-lit] {
+    text-shadow: none;
+  }
+
+  /* moves to stage/stage.css in Task 4 */
+  & .stage-top-line [data-af="word"][data-af-lit] svg {
+    filter: none;
+  }
+
+  /* moves to stage/stage.css in Task 4 */
+  /* The crane's target is a square round the crane, centred on the line and on the safe edge. */
+  & .stage-top-line > [aria-label="Home"] {
+    width: 4.25rem;
+    padding: 0;
+    border: 0;
+    align-items: center;
+    justify-content: center;
+    margin: 0 0 -0.375rem -1rem;
+  }
+
+  /* moves to stage/stage.css in Task 4 */
+  & .stage-top-line > [aria-label="Settings"] {
+    margin-right: -0.6875rem;
+  }
+}

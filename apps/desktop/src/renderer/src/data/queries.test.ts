@@ -7,12 +7,15 @@ import type { PlayerEvent } from "../../../shared/bridge";
 import { toEntry } from "./entry";
 import {
   continueWatchingQuery,
+  creditsQuery,
   filmsQuery,
   playedKeys,
+  recentQuery,
   refetchWhenReported,
+  searchQuery,
   seasonEpisodesQuery,
   seriesNextUpQuery,
-  showQuery,
+  showSeasonsQuery,
   showsQuery,
 } from "./queries";
 import { signedIn } from "./session";
@@ -82,7 +85,16 @@ describe("queries", () => {
 
   it("a played episode refreshes every row and page that shows it or its series", async () => {
     const series = ItemId.parse("11111111111111111111111111111111");
-    const season = ItemId.parse("22222222222222222222222222222222");
+
+    const season = toEntry({
+      Id: "22222222222222222222222222222222",
+      Type: "Season",
+      Name: "Season 1",
+      SeriesId: series,
+      IndexNumber: 1,
+    });
+
+    const person = ItemId.parse("44444444444444444444444444444444");
 
     const episode = toEntry({
       Id: "33333333333333333333333333333333",
@@ -99,9 +111,12 @@ describe("queries", () => {
       filmsQuery(ctx).queryKey,
       showsQuery(ctx).queryKey,
       continueWatchingQuery(ctx).queryKey,
-      showQuery(ctx, series).queryKey,
-      seasonEpisodesQuery(ctx, series, { id: season, number: 1 }).queryKey,
+      showSeasonsQuery(ctx, series).queryKey,
+      seasonEpisodesQuery(ctx, series, season).queryKey,
       seriesNextUpQuery(ctx, series).queryKey,
+      recentQuery(ctx).queryKey,
+      searchQuery(ctx, "film").queryKey,
+      creditsQuery(ctx, person).queryKey,
     ];
 
     for (const queryKey of seeded) {
