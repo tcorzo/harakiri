@@ -6,7 +6,7 @@ import { isShelfCardKey, shelfCardKey, shelfRowKey, shelfRowOfCard } from "./key
 const film = ItemId.parse("0123456789abcdef0123456789abcdef");
 
 describe("shelf focus keys", () => {
-  it("names a row and a card in a2's strings, and tells a card's key from the rest", () => {
+  it("names a row and a card in the stage's strings, and tells a card's key from the rest", () => {
     expect(shelfRowKey("home-recent")).toBe("a-row|home-recent");
     expect(shelfCardKey("home-recent", film)).toBe(
       "a-card|home-recent|0123456789abcdef0123456789abcdef"

@@ -26,6 +26,7 @@
       "@tanstack/router-plugin": "1.168.48",
       "@tanstack/react-virtual": "3.14.24",
       "@noriginmedia/norigin-spatial-navigation": "3.4.0",
+      "react-simple-keyboard": "3.8.297",
       "zustand": "5.0.16",
       "msw": "3.0.3"
     }

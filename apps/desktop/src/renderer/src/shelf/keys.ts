@@ -1,8 +1,9 @@
 import type { ItemId } from "@harakiri/jellyfin";
 
 /*
- * The shelf's focus keys, a2's own strings: a row is `a-row|<row>`, and a card in it is
- * `a-card|<row>|<id>`.
+ * The shelf's focus keys, the stage's own strings: a row is `a-row|<row>`, and a card in it is
+ * `a-card|<row>|<id>`. The `a-` prefix on focus keys, like `af` on the focus attributes
+ * (`ui/focus.css`), is the stage's focus namespace.
  */
 
 const cardPrefix = "a-card|";

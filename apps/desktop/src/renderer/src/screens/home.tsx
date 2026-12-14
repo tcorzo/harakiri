@@ -22,7 +22,6 @@ import { EntryLine } from "../shelf/notes";
 import { hasCards, RowStack } from "../shelf/rows";
 import type { StackLayout, StackRow } from "../shelf/rows";
 import { destinationKey, detailsKey, playKey, settingsKey } from "../stage/destinations";
-import { heroHoldMs, useHeroCycle } from "../stage/hero-cycle";
 import { useMoveGuard } from "../stage/moves";
 import type { Move, MoveRule } from "../stage/moves";
 import { useOpenTitle } from "../stage/navigate";
@@ -31,6 +30,7 @@ import { TitleMark } from "../stage/title-mark";
 import { Backdrop, backdropUrl, InkField } from "../stage/wash";
 import { currentFocusKey, focusFirst } from "../ui/focus";
 import { ChevronMark } from "../ui/glyphs";
+import { carouselHoldMs, useCarousel } from "./carousel";
 
 const none: readonly Entry[] = [];
 
@@ -71,13 +71,14 @@ const rowsOf = ({
   { id: homeRowIds.films, name: "Movies", entries: films, preset: posterRow },
 ];
 
-export const heroBarKey = "a-hero-bar";
-const heroFilmPrefix = "a-hero-";
+// The keys keep the stage's first name for the carousel, "hero".
+export const carouselBarKey = "a-hero-bar";
+const carouselFilmPrefix = "a-hero-";
 
-export const heroFilmKey = (index: number): string => `${heroFilmPrefix}${index}`;
+export const carouselFilmKey = (index: number): string => `${carouselFilmPrefix}${index}`;
 
-const isHeroFilmKey = (key: string | null): key is string =>
-  key?.startsWith(heroFilmPrefix) === true && key !== heroBarKey;
+const isCarouselFilmKey = (key: string | null): key is string =>
+  key?.startsWith(carouselFilmPrefix) === true && key !== carouselBarKey;
 
 /** Where focus is on Home, as the d-pad guard reads it. */
 export interface HomePlace {
@@ -147,8 +148,8 @@ export const homeMove: MoveRule<HomePlace> = (direction, key, place) => {
     return direction === "down" && place.holding ? [playKey, ...rowKeys(place)] : null;
   }
 
-  if (isHeroFilmKey(key)) {
-    return segmentMove(direction, Number(key.slice(heroFilmPrefix.length)), place);
+  if (isCarouselFilmKey(key)) {
+    return segmentMove(direction, Number(key.slice(carouselFilmPrefix.length)), place);
   }
 
   if (direction !== "up" || place.firstRow === null || shelfRowOfCard(key) !== place.firstRow) {
@@ -179,7 +180,7 @@ const fillOf = (index: number, { current, auto }: Hold): string => {
  * One featured film's segment. Before the film on stage it is full, on it it fills over the hold, and
  * after it the track is empty. Focus thickens it and turns it Paper.
  */
-const HeroSegment = ({
+const CarouselSegment = ({
   film,
   index,
   hold,
@@ -191,7 +192,7 @@ const HeroSegment = ({
   const { current, since, auto, holding, onChoose } = hold;
 
   const { ref } = useFocusable<object, HTMLButtonElement>({
-    focusKey: heroFilmKey(index),
+    focusKey: carouselFilmKey(index),
     focusable: holding,
     onFocus: () => {
       onChoose(index);
@@ -217,7 +218,9 @@ const HeroSegment = ({
           // A new hold restarts the fill, so it is keyed by when the hold began.
           key={index === current ? since : "still"}
           className={`bg-paper-dim group-data-[af-lit]:bg-paper block h-full origin-left ${fillOf(index, hold)}`}
-          style={index === current && auto ? { animationDuration: `${heroHoldMs}ms` } : undefined}
+          style={
+            index === current && auto ? { animationDuration: `${carouselHoldMs}ms` } : undefined
+          }
         />
       </span>
     </button>
@@ -225,21 +228,27 @@ const HeroSegment = ({
 };
 
 /** The featured films as a row of segments under the actions: the hold, and the d-pad's way to the others. */
-const HeroBar = ({ films, hold }: { readonly films: readonly Entry[]; readonly hold: Hold }) => {
+const CarouselBar = ({
+  films,
+  hold,
+}: {
+  readonly films: readonly Entry[];
+  readonly hold: Hold;
+}) => {
   const { ref, focusKey } = useFocusable<object, HTMLDivElement>({
-    focusKey: heroBarKey,
+    focusKey: carouselBarKey,
     focusable: hold.holding,
     trackChildren: true,
     // Entering the bar always lands on the film on stage, not on the segment last visited.
     saveLastFocusedChild: false,
-    preferredChildFocusKey: heroFilmKey(hold.current),
+    preferredChildFocusKey: carouselFilmKey(hold.current),
   });
 
   return (
     <FocusContext.Provider value={focusKey}>
       <div ref={ref} className="absolute inset-x-0 top-full mt-4 flex gap-[0.375rem]">
         {films.map((film, index) => (
-          <HeroSegment key={film.id} film={film} index={index} hold={hold} />
+          <CarouselSegment key={film.id} film={film} index={index} hold={hold} />
         ))}
       </div>
     </FocusContext.Provider>
@@ -253,7 +262,7 @@ const HeroBar = ({ films, hold }: { readonly films: readonly Entry[]; readonly h
 const StageBlock = ({
   shown,
   featured,
-  heroFilms,
+  carouselFilms,
   hold,
   server,
   onFocusStage,
@@ -262,7 +271,7 @@ const StageBlock = ({
 }: {
   readonly shown: Entry;
   readonly featured: Entry;
-  readonly heroFilms: readonly Entry[];
+  readonly carouselFilms: readonly Entry[];
   readonly hold: Hold;
   readonly server: ServerUrl;
   readonly onFocusStage: () => void;
@@ -285,7 +294,7 @@ const StageBlock = ({
           holding ? "items-center text-center" : "items-start text-left"
         }`}
       >
-        <TitleMark entry={shown} server={server} size={holding ? "hero" : "compact"} />
+        <TitleMark entry={shown} server={server} size={holding ? "carousel" : "compact"} />
         <EntryLine entry={shown} centred={holding}>
           {holding || shown.overview === null ? null : (
             <p className="text-body text-paper-dim m-0 line-clamp-2 max-w-[60ch]">
@@ -318,7 +327,7 @@ const StageBlock = ({
           >
             Details
           </StageQuietAction>
-          {heroFilms.length > 1 ? <HeroBar films={heroFilms} hold={hold} /> : null}
+          {carouselFilms.length > 1 ? <CarouselBar films={carouselFilms} hold={hold} /> : null}
         </div>
       </div>
     </section>
@@ -339,7 +348,7 @@ export const Home = () => {
     focusFirst(launcherAddKey);
   }, []);
 
-  const { data: heroFilms } = useSuspenseQuery(featuredQuery(ctx));
+  const { data: carouselFilms } = useSuspenseQuery(featuredQuery(ctx));
   const continuing = useQuery(continueWatchingQuery(ctx)).data ?? none;
   const recent = useQuery(recentQuery(ctx)).data ?? none;
   const shows = useQuery(showsQuery(ctx)).data ?? none;
@@ -350,27 +359,27 @@ export const Home = () => {
     [continuing, recent, shows, films]
   );
 
-  const heroIds = useMemo(() => heroFilms.map(({ id }) => id), [heroFilms]);
+  const carouselIds = useMemo(() => carouselFilms.map(({ id }) => id), [carouselFilms]);
 
   const [lit, setLit] = useState<{ readonly entry: Entry; readonly row: string } | null>(null);
   const holding = lit === null;
-  const cycle = useHeroCycle(heroIds, holding);
+  const cycle = useCarousel(carouselIds, holding);
   // With no film pictured for the stage, the library's first film takes it alone; with no film at
   // all, the rows hold the screen by themselves.
-  const featured = heroFilms[cycle.index] ?? films[0];
+  const featured = carouselFilms[cycle.index] ?? films[0];
   const art = (lit?.entry ?? featured)?.backdrop ?? null;
-  const bar = heroFilms.length > 1 ? heroFilmKey(cycle.index) : null;
+  const bar = carouselFilms.length > 1 ? carouselFilmKey(cycle.index) : null;
 
   useMoveGuard(homeMove, {
     holding,
     bar,
-    filmCount: heroFilms.length,
+    filmCount: carouselFilms.length,
     firstRow: rows.find(hasCards)?.id ?? null,
   });
 
   // When the next film takes the stage while the owner is on the bar, focus moves along with it.
   useEffect(() => {
-    if (bar !== null && isHeroFilmKey(currentFocusKey())) {
+    if (bar !== null && isCarouselFilmKey(currentFocusKey())) {
       focusFirst(bar);
     }
   }, [bar]);
@@ -405,26 +414,26 @@ export const Home = () => {
         <StageBlock
           shown={lit?.entry ?? featured}
           featured={featured}
-          heroFilms={heroFilms}
+          carouselFilms={carouselFilms}
           hold={hold}
           server={server}
           onFocusStage={() => {
             setLit(null);
           }}
+          // A press in the instant the film changed was meant for the film that just left.
           onPlay={() => {
-            // A press in the instant the film changed was meant for the film that just left.
-            if (!cycle.settled()) {
-              return;
+            if (cycle.settled()) {
+              void navigate({
+                to: "/screening/$id",
+                params: { id: featured.id },
+                search: { start: featured.positionTicks, titleOver: "home" },
+              });
             }
-
-            void navigate({
-              to: "/screening/$id",
-              params: { id: featured.id },
-              search: { start: featured.positionTicks, after: "title" },
-            });
           }}
           onDetails={() => {
-            openTitle(featured);
+            if (cycle.settled()) {
+              openTitle(featured);
+            }
           }}
         />
       )}

@@ -1,8 +1,9 @@
 import { match } from "ts-pattern";
 
 import type { Entry } from "../data/entry";
-import { initialOf } from "../shelf/helpers";
+import { alphabet, initialOf } from "../shelf/helpers";
 import { shelfCardKey } from "../shelf/keys";
+import { isTopLineKey } from "../stage/destinations";
 import type { Move, MoveRule } from "../stage/moves";
 
 /** Titles on one printed line of the grid. */
@@ -87,6 +88,25 @@ export const gridOf = ({
 export const firstWith = (all: Shelf, letter: string): Entry | undefined =>
   all.entries.find((entry) => initialOf(entry.sortName) >= letter) ?? all.entries.at(-1);
 
+/**
+ * The rail's Up and Down: the nearest letter some title files under, before or after `letter`. It
+ * is chosen here, not by the spatial search: a lit letter grows over its neighbours, so the search
+ * measures it overlapping the next letter and passes it by. Down past the last such letter holds;
+ * Up past the first is the spatial search's (the top line).
+ */
+const railMove = (direction: "up" | "down", letter: string, all: Shelf): Move => {
+  const live = new Set(all.entries.map((entry) => initialOf(entry.sortName)));
+  const at = alphabet.indexOf(letter);
+  const onward = direction === "down" ? alphabet.slice(at + 1) : alphabet.slice(0, at).toReversed();
+  const next = onward.find((candidate) => live.has(candidate));
+
+  if (next !== undefined) {
+    return [letterKey(next)];
+  }
+
+  return direction === "down" ? "stay" : null;
+};
+
 /** The card in `column` of `line`, or its last card when the line is shorter. */
 const cardOn = (line: Line, column: number): Move => {
   const entry = line.entries[Math.min(column, line.entries.length - 1)];
@@ -100,14 +120,31 @@ const cardOn = (line: Line, column: number): Move => {
  *   line reaches the top line, and Down at the foot holds, so the rail is entered only from the left.
  * - Left from a first column enters the rail at the title's letter.
  * - Right from a letter jumps to its first title, as Enter does.
+ * - Up and Down on the rail step to the next letter with titles (`railMove`).
+ * - Down from the top line enters the grid at its first title.
  */
 export const browseMove: MoveRule<GridModel> = (direction, key, grid) => {
   const letter = letterOf(key);
 
   if (letter !== null) {
-    const entry = direction === "right" ? firstWith(grid.all, letter) : undefined;
+    return match(direction)
+      .returnType<Move>()
+      .with("up", "down", (vertical) => railMove(vertical, letter, grid.all))
+      .with("right", () => {
+        const entry = firstWith(grid.all, letter);
 
-    return entry === undefined ? null : [shelfCardKey(grid.all.id, entry.id)];
+        return entry === undefined ? null : [shelfCardKey(grid.all.id, entry.id)];
+      })
+      .with("left", () => null)
+      .exhaustive();
+  }
+
+  // Down from the top line enters the grid at its first title: the rail's # stands a little higher
+  // than the first line, so the spatial search would pick it.
+  if (key !== null && isTopLineKey(key) && direction === "down") {
+    const [first] = grid.lines;
+
+    return first === undefined ? null : cardOn(first, 0);
   }
 
   const place = key === null ? undefined : grid.places.get(key);

@@ -16,7 +16,7 @@ import { spokenTitle } from "./support/jellyfin";
 import type { ShownItem } from "./support/jellyfin";
 import {
   expectResumeShown,
-  heroPlay,
+  carouselPlay,
   leadContinueWatching,
   main,
   filmSegment,
@@ -26,11 +26,11 @@ import {
 } from "./support/library";
 
 /** The film on tonight's screening, read off its focused Play. */
-const heroTitle = (focus: FocusedControl): string => {
-  const title = heroPlay.exec(focus.name)?.groups?.title;
+const carouselTitle = (focus: FocusedControl): string => {
+  const title = carouselPlay.exec(focus.name)?.groups?.title;
 
   if (title === undefined) {
-    throw new Error(`Focus is not on the hero's Play: ${focus.name}`);
+    throw new Error(`Focus is not on the carousel's Play: ${focus.name}`);
   }
 
   return title;
@@ -68,7 +68,7 @@ test.beforeEach(({ signIn }) => {
   signIn();
 });
 
-test("the arrow keys walk the hero, the rows and the title pages, and focus is never lost", async ({
+test("the arrow keys walk the carousel, the rows and the title pages, and focus is never lost", async ({
   launch,
   jellyfin,
   preserveUserData,
@@ -83,18 +83,21 @@ test("the arrow keys walk the hero, the rows and the title pages, and focus is n
 
   const { page } = await launch();
 
-  const hero = heroTitle(await openLibrary(page));
-  await press(page, "ArrowRight", `Details for ${hero}`);
-  await press(page, "ArrowLeft", heroPlay);
+  const featured = carouselTitle(await openLibrary(page));
+  await press(page, "ArrowRight", `Details for ${featured}`);
+  await press(page, "ArrowLeft", carouselPlay);
 
-  // Down from Play lands on the film on stage in the hero bar, then on Continue Watching: the seeded
+  // Down from Play lands on the film on stage in the carousel's bar, then on Continue Watching: the seeded
   // item, its rule as long as the server's resume point says.
   const onBar = await toFilmBar(page);
-  expect(onBar.name).toBe(hero);
+  expect(onBar.name).toBe(featured);
   const resumed = await press(page, "ArrowDown", cardName(spokenTitle(shown)));
   expect(resumed.section).toBe("Continue Watching");
+  // Inside its row: the carousel is random, and its bar may hold a segment with the same name.
   await expectResumeShown(
-    page.getByRole("button", { name: cardName(spokenTitle(shown)) }).first(),
+    page
+      .getByRole("region", { name: "Continue Watching" })
+      .getByRole("button", { name: cardName(spokenTitle(shown)) }),
     shown
   );
 
@@ -122,12 +125,12 @@ test("the arrow keys walk the hero, the rows and the title pages, and focus is n
 
   // Back from the rows returns to tonight's screening, then Details opens the film, and Back from
   // its page lands on the Details it was opened from.
-  expect(heroTitle(await press(page, "Escape", heroPlay))).toBe(hero);
-  await press(page, "ArrowRight", `Details for ${hero}`);
+  expect(carouselTitle(await press(page, "Escape", carouselPlay))).toBe(featured);
+  await press(page, "ArrowRight", `Details for ${featured}`);
   await page.keyboard.press("Enter");
-  await expect(main(page, hero)).toBeVisible();
-  await expectFocus(page, new RegExp(`^(?:Play|Resume) ${escapeRegExp(hero)}$`, "u"));
-  const details = await press(page, "Escape", `Details for ${hero}`);
+  await expect(main(page, featured)).toBeVisible();
+  await expectFocus(page, new RegExp(`^(?:Play|Resume) ${escapeRegExp(featured)}$`, "u"));
+  const details = await press(page, "Escape", `Details for ${featured}`);
   expect(details.route).toBe("/library");
   expect(details.section).toBe(stageSection);
 });
@@ -140,7 +143,7 @@ test("the gamepad walks the same way: d-pad, stick, A, B, and a held d-pad repea
   const { shown } = await leadContinueWatching(jellyfin, preserveUserData);
   const latest = await jellyfin.latest();
   const { page } = await launch();
-  const hero = heroTitle(await openLibrary(page));
+  const featured = carouselTitle(await openLibrary(page));
   await plugPad(page);
 
   await toFilmBar(page, async () => {
@@ -154,14 +157,14 @@ test("the gamepad walks the same way: d-pad, stick, A, B, and a held d-pad repea
   await tap(page, "b");
   expect(await focusRoute(page, cardName(spokenTitle(shown)))).toBe("/library");
   await tap(page, "b");
-  expect(heroTitle(await expectFocus(page, heroPlay))).toBe(hero);
+  expect(carouselTitle(await expectFocus(page, carouselPlay))).toBe(featured);
 
   // The left stick past its threshold is a direction too.
   await setAxis(page, 0, 0.9);
   await setAxis(page, 0, 0);
-  await expectFocus(page, `Details for ${hero}`);
+  await expectFocus(page, `Details for ${featured}`);
   await tap(page, "left");
-  await expectFocus(page, heroPlay);
+  await expectFocus(page, carouselPlay);
 
   await downTo(page, "Recently Added", async () => {
     await tap(page, "down");
@@ -195,32 +198,39 @@ test("the gamepad walks the same way: d-pad, stick, A, B, and a held d-pad repea
   expect(await focusRoute(page, cardName(spokenTitle(reached)))).toBe("/library");
 });
 
-test("Up from the first row returns to the film on stage in the hero bar, then to Play", async ({
+test("Up from the first row returns to the film on stage in the carousel's bar, then to Play", async ({
   launch,
   jellyfin,
   preserveUserData,
 }) => {
   const { shown } = await leadContinueWatching(jellyfin, preserveUserData);
   const { page } = await launch();
-  const hero = heroTitle(await openLibrary(page));
+  const featured = carouselTitle(await openLibrary(page));
   await toFilmBar(page);
   await press(page, "ArrowDown", cardName(spokenTitle(shown)));
   // Long enough for the row to light and the stage to lift over it, its actions faded out.
   await page.waitForTimeout(400);
-  const bar = await press(page, "ArrowUp", hero);
-  expect(bar.section).toBe(stageSection);
-  expect(heroTitle(await press(page, "ArrowUp", heroPlay))).toBe(hero);
+  await press(page, "ArrowUp", featured);
+  // The stage's label turns from the lit card's title to the screening a render after focus lands.
+  await expect
+    .poll(async () => {
+      const focused = await focusedControl(page);
+
+      return focused?.section;
+    })
+    .toBe(stageSection);
+  expect(carouselTitle(await press(page, "ArrowUp", carouselPlay))).toBe(featured);
 });
 
-test("Left and Right along the hero bar put each featured film on stage, and Play plays it", async ({
+test("Left and Right along the carousel's bar put each featured film on stage, and Play plays it", async ({
   launch,
 }) => {
   const { page } = await launch();
-  const hero = heroTitle(await openLibrary(page));
+  const featured = carouselTitle(await openLibrary(page));
   await toFilmBar(page);
 
   const second = await press(page, "ArrowRight", filmSegment);
-  expect(second.name).not.toBe(hero);
+  expect(second.name).not.toBe(featured);
   await expect(page.getByRole("button", { name: `Play ${second.name}`, exact: true })).toHaveCount(
     1
   );
@@ -230,7 +240,7 @@ test("Left and Right along the hero bar put each featured film on stage, and Pla
   expect(back.name).toBe(second.name);
 
   // Up returns to Play, now for the chosen film, and a press right away plays it.
-  expect(heroTitle(await press(page, "ArrowUp", heroPlay))).toBe(second.name);
+  expect(carouselTitle(await press(page, "ArrowUp", carouselPlay))).toBe(second.name);
   await page.keyboard.press("Enter");
   await expect(main(page, `Screening ${second.name}`)).toBeVisible();
   // Cancel during the House station, before any mpv starts.
@@ -245,7 +255,7 @@ test("Back from a row answers even when the row was entered a moment ago", async
 }) => {
   const { shown } = await leadContinueWatching(jellyfin, preserveUserData);
   const { page } = await launch();
-  const hero = heroTitle(await openLibrary(page));
+  const featured = carouselTitle(await openLibrary(page));
   await plugPad(page);
   await toFilmBar(page, async () => {
     await tap(page, "down");
@@ -257,7 +267,7 @@ test("Back from a row answers even when the row was entered a moment ago", async
   await tap(page, "b");
   await expectFocus(page, cardName(spokenTitle(shown)));
   await tap(page, "b");
-  expect(heroTitle(await expectFocus(page, heroPlay))).toBe(hero);
+  expect(carouselTitle(await expectFocus(page, carouselPlay))).toBe(featured);
 });
 
 test("holding Down keeps the focused card on screen at every step", async ({ launch }) => {
@@ -325,7 +335,7 @@ const withClock = async (page: Page): Promise<string> => {
   await page.clock.install();
   await page.reload();
 
-  return heroTitle(await openLibrary(page));
+  return carouselTitle(await openLibrary(page));
 };
 
 /** Stops the page's clock, so from here on only `runFor` moves time, as far as it is told. */
@@ -334,7 +344,7 @@ const pauseClock = async (page: Page): Promise<void> => {
   await page.clock.pauseAt(now + 100);
 };
 
-test.describe("the hero cycle", () => {
+test.describe("the carousel", () => {
   test("8 s after a film takes the stage the next one does, and a press in its first 800 ms is ignored", async ({
     launch,
   }) => {
@@ -347,29 +357,29 @@ test.describe("the hero cycle", () => {
     await toFilmBar(page);
     const { name: chosen } = await press(page, "ArrowRight", filmSegment);
     // Moving between the actions leaves the hold running.
-    expect(heroTitle(await press(page, "ArrowUp", heroPlay))).toBe(chosen);
+    expect(carouselTitle(await press(page, "ArrowUp", carouselPlay))).toBe(chosen);
     await press(page, "ArrowRight", `Details for ${chosen}`);
-    await press(page, "ArrowLeft", heroPlay);
+    await press(page, "ArrowLeft", carouselPlay);
     await page.clock.runFor(7000);
-    expect(heroTitle(await expectFocus(page, heroPlay))).toBe(chosen);
+    expect(carouselTitle(await expectFocus(page, carouselPlay))).toBe(chosen);
     // The film changes at 8 s; the clock stops 500 ms later, inside the 800 ms settle.
     await page.clock.runFor(1500);
 
     const advanced = await until(
-      "the hero advances 8 s after the film was chosen",
-      async () => await expectFocus(page, heroPlay),
-      (focused) => heroTitle(focused) !== chosen,
+      "the carousel advances 8 s after the film was chosen",
+      async () => await expectFocus(page, carouselPlay),
+      (focused) => carouselTitle(focused) !== chosen,
       3000
     );
 
     expect(advanced.route).toBe("/library");
-    const next = heroTitle(advanced);
+    const next = carouselTitle(advanced);
 
     // A press this soon was aimed at the film that just left.
     await page.keyboard.press("Enter");
     await page.waitForTimeout(300);
-    expect(await focusRoute(page, heroPlay)).toBe("/library");
-    expect(heroTitle(await expectFocus(page, heroPlay))).toBe(next);
+    expect(await focusRoute(page, carouselPlay)).toBe("/library");
+    expect(carouselTitle(await expectFocus(page, carouselPlay))).toBe(next);
 
     await page.clock.runFor(1000);
     await page.keyboard.press("Enter");
@@ -379,7 +389,7 @@ test.describe("the hero cycle", () => {
     await openLibrary(page);
   });
 
-  test("on the hero bar, focus moves along with the film that takes the stage", async ({
+  test("on the carousel's bar, focus moves along with the film that takes the stage", async ({
     launch,
   }) => {
     const { page } = await launch();
@@ -402,7 +412,7 @@ test.describe("the hero cycle", () => {
 
     await page.clock.fastForward(60_000);
     await page.waitForTimeout(300);
-    expect(heroTitle(await expectFocus(page, heroPlay))).toBe(first);
+    expect(carouselTitle(await expectFocus(page, carouselPlay))).toBe(first);
   });
 
   test("Play answers a press right after moving back onto it", async ({ launch }) => {
@@ -411,14 +421,14 @@ test.describe("the hero cycle", () => {
     // Stopped, so the 8 s hold cannot change the film under the press.
     await pauseClock(page);
     await press(page, "ArrowRight", `Details for ${first}`);
-    await press(page, "ArrowLeft", heroPlay);
+    await press(page, "ArrowLeft", carouselPlay);
     await page.keyboard.press("Enter");
     await expect(main(page, `Screening ${first}`)).toBeVisible();
     await page.keyboard.press("Escape");
     await openLibrary(page);
   });
 
-  test("cancelling a screening started from the hero comes back to the same film", async ({
+  test("cancelling a screening started from the carousel comes back to the same film", async ({
     launch,
   }) => {
     const { page } = await launch();
@@ -427,11 +437,11 @@ test.describe("the hero cycle", () => {
     await toFilmBar(page);
     const { name: second } = await press(page, "ArrowRight", filmSegment);
     expect(second).not.toBe(first);
-    expect(heroTitle(await press(page, "ArrowUp", heroPlay))).toBe(second);
+    expect(carouselTitle(await press(page, "ArrowUp", carouselPlay))).toBe(second);
     await page.keyboard.press("Enter");
     await expect(main(page, `Screening ${second}`)).toBeVisible();
     await page.keyboard.press("Escape");
     await page.waitForTimeout(1500);
-    expect(heroTitle(await openLibrary(page))).toBe(second);
+    expect(carouselTitle(await openLibrary(page))).toBe(second);
   });
 });

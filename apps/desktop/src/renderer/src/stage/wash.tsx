@@ -77,7 +77,7 @@ export const Backdrop = ({ url }: { readonly url: string | null }) => {
 };
 
 /**
- * The programme-ink field under the type: deep over rows and title pages, light and low on the hero.
+ * The programme-ink field under the type: deep over rows and title pages, light and low on the carousel.
  * It has no top band of its own: the measured top wash is the only ink under the top line.
  */
 export const InkField = ({ deep }: { readonly deep: boolean }) => (

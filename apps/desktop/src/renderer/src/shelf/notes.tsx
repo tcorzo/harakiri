@@ -3,11 +3,12 @@ import type { ReactNode } from "react";
 import { programmeNotes } from "../data/entry";
 import type { Entry, NoteFact } from "../data/entry";
 import { CheckCircleMark } from "../ui/glyphs";
-import { NoteFactBody, StateMark } from "../ui/marks";
+import { NoteFactBody } from "../ui/marks";
 
 /**
  * The notes as a programme sets them: one line of facts in Dim Paper, spaced rather than
- * boxed. Format logos stay; a fact harakiri changes still leads with its mark.
+ * boxed. Format logos stay. Every mark stands on the type's baseline at its cap height, so it lines
+ * up with the figures beside it; the round seen tick stands a little over, as round letters overshoot.
  */
 export const NotesLine = ({
   facts,
@@ -20,23 +21,15 @@ export const NotesLine = ({
 }) =>
   facts.length === 0 && !seen ? null : (
     <p
-      className={`text-paper-dim m-0 flex flex-wrap items-center gap-x-[1.25em] gap-y-1 text-[1.5rem] leading-[1.3] font-[500] ${
+      className={`text-paper-dim m-0 flex flex-wrap items-baseline gap-x-[1.25em] gap-y-1 text-[1.5rem] leading-[1.3] font-[500] ${
         centred ? "justify-center" : ""
       }`}
     >
       {facts.map((fact) => (
-        <span key={fact.text} className="flex items-center gap-[0.45em]">
-          {fact.state === undefined ? null : (
-            <span title={fact.state} className="flex items-center">
-              <StateMark state={fact.state} />
-              <span className="sr-only">{fact.state}</span>
-            </span>
-          )}
-          <NoteFactBody fact={fact} />
-        </span>
+        <NoteFactBody key={fact.text} fact={fact} />
       ))}
       {seen ? (
-        <span className="text-paper flex items-center">
+        <span className="text-paper flex items-baseline [&>svg]:h-[1.25cap] [&>svg]:translate-y-[0.1cap]">
           <CheckCircleMark />
           <span className="sr-only">Seen</span>
         </span>

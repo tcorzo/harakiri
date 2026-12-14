@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
 import { focusFirst } from "../ui/focus";
-import { SheetLine, StageSheet } from "../ui/sheet";
+import { SheetChoice, SheetLine, StageSheet } from "../ui/sheet";
 import type { TrackOption } from "./tracks";
 
 const trackKey = (position: number): string => `track-${position}`;
@@ -48,15 +48,7 @@ export const TrackPicker = ({
               onChoose(option.index);
             }}
           >
-            {/* A track is a fact, so its name sets at the running width; what it is for sits under it. */}
-            <span className="flex min-w-0 flex-col py-2">
-              <span className="truncate text-[1.875rem]/[1.15] font-[540]">{option.label}</span>
-              {detail === undefined ? null : (
-                <span className="stretch-condensed truncate text-[1.5rem]/[1.3] font-[560] opacity-80">
-                  {detail}
-                </span>
-              )}
-            </span>
+            <SheetChoice name={option.label} detail={detail} />
           </SheetLine>
         );
       })}

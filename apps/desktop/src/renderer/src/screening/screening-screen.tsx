@@ -15,6 +15,7 @@ import { useSignedIn } from "../data/session";
 import { useActionHandler } from "../input/handlers";
 import { inputMode } from "../input/mode";
 import { titlePath } from "../stage/destinations";
+import { useReturns } from "../stage/returns";
 import { backdropUrl } from "../stage/wash";
 import { PlayAction, QuietAction } from "../ui/actions";
 import { focusFirst } from "../ui/focus";
@@ -235,23 +236,27 @@ export const ScreeningScreen = () => {
   };
 
   /**
-   * After playback: the title page, which refetches the resume point once the server holds it. Only
-   * Home's carousel plays without a title page behind it, so the page it replaces the screening with
-   * opens over Home, and its Back returns there.
+   * After playback: the title page, which refetches the resume point once the server holds it. A
+   * screening started with no title page behind it (Home's carousel) is replaced by that page,
+   * opened fresh over the destination that started it, so its Back returns there.
    */
   const leaveAfterPlayback = (): void => {
     inputMode.getState().setMode("ui");
 
-    if (search.after === "title") {
-      void router.navigate({
-        to: titlePath,
-        params: { id },
-        search: { from: "home" },
-        replace: true,
-      });
-    } else {
+    if (search.titleOver === undefined) {
       router.history.back();
+
+      return;
     }
+
+    // Where an earlier visit left the page is not where this one starts.
+    useReturns.getState().forgetTitle(id);
+    void router.navigate({
+      to: titlePath,
+      params: { id },
+      search: { from: search.titleOver },
+      replace: true,
+    });
   };
 
   const offerNext = async (): Promise<void> => {
@@ -281,9 +286,9 @@ export const ScreeningScreen = () => {
       to: "/screening/$id",
       params: { id: next.id },
       search:
-        search.after === undefined
+        search.titleOver === undefined
           ? { start: next.positionTicks }
-          : { start: next.positionTicks, after: search.after },
+          : { start: next.positionTicks, titleOver: search.titleOver },
       replace: true,
     });
   };

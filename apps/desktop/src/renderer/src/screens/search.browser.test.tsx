@@ -3,6 +3,7 @@ import type { BaseItemDto } from "@harakiri/jellyfin/generated";
 import { getCurrentFocusKey } from "@noriginmedia/norigin-spatial-navigation";
 import type { QueryClient } from "@tanstack/react-query";
 import type { RegisteredRouter } from "@tanstack/react-router";
+import { delay } from "es-toolkit";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -10,6 +11,7 @@ import { creditsQuery, rawItemQuery, searchQuery } from "../data/queries";
 import type { SignedIn } from "../data/session";
 import { shelfCardKey } from "../shelf/keys";
 import { destinationKey, destinationPath } from "../stage/destinations";
+import { dockFrame, dockFramesAfter, isAt } from "../test/dock";
 import { expectPaths } from "../test/dpad";
 import { idOf, rawFilm, rawPerson, rawSeries } from "../test/items";
 import { startSpatial, stopSpatial } from "../test/spatial";
@@ -220,10 +222,65 @@ describe("Search", () => {
     }
   });
 
+  it("fades the keyboard's highlight where it stands as focus leaves for the results, and back", async () => {
+    await renderStage({
+      at: searchAt("?q=film"),
+      seed: (queryClient, ctx) => {
+        seedFound(queryClient, ctx, "film");
+      },
+    });
+    await expect.element(row("Movies").getByRole("button", { name: "Film 1" })).toBeVisible();
+    const keys = document.querySelector('[data-dock="keys"]');
+
+    if (keys === null) {
+      throw new Error("no keyboard Dock");
+    }
+
+    // The last key of the second line, "l": Right from it leaves the board for the results.
+    const edge = keyCapKey(keyboardKey, 1, 8);
+    await expect.poll(() => focusFirst(edge)).toBe(true);
+    await delay(400);
+    const onEdge = dockFrame(keys);
+
+    const leaving = await dockFramesAfter(
+      keys,
+      async () => {
+        await userEvent.keyboard("{ArrowRight}");
+      },
+      300
+    );
+
+    // Gone to the results: the highlight never moved, and it faded out.
+    expect({
+      left: getCurrentFocusKey() !== edge,
+      moved: leaving.filter((frame) => !isAt(frame, onEdge)),
+      last: leaving.at(-1)?.opacity,
+    }).toStrictEqual({ left: true, moved: [], last: 0 });
+
+    const entering = await dockFramesAfter(
+      keys,
+      async () => {
+        await userEvent.keyboard("{ArrowLeft}");
+      },
+      300
+    );
+
+    // Back on a key: the highlight showed only where it landed, and it is lit there.
+    const onLanded = dockFrame(keys);
+    expect({
+      onKey: getCurrentFocusKey().startsWith(`${keyboardKey}-`),
+      elsewhere: entering.filter((frame) => frame.opacity > 0 && !isAt(frame, onLanded)),
+      lit: onLanded.opacity,
+    }).toStrictEqual({ onKey: true, elsewhere: [], lit: 1 });
+  });
+
   it("keeps every key typed faster than the location updates", async () => {
     const { router } = await renderStage({ at: destinationPath.search });
+    // The d-pad's way into the field, as on the TV; a click could lose focus to the layout's floor.
+    focusFirst(fieldKey);
+    await expect.element(field()).toHaveFocus();
 
-    await userEvent.type(field(), "zz");
+    await userEvent.keyboard("zz");
 
     await expect.element(field()).toHaveValue("zz");
     await expect.poll(() => router.state.location.search.q).toBe("zz");

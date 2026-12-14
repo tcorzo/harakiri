@@ -77,7 +77,7 @@ const LetterView = ({
       // The letter the lit title files under reads in full paper and heavier, the rest dim; focus
       // is the Dock's, grown from the letter itself.
       data-af="letter"
-      className={`stretch-condensed flex h-[1.375rem] w-[2.5rem] items-center justify-center text-[1.25rem] leading-none ${tone}`}
+      className={`flex h-[1.375rem] w-[2.5rem] items-center justify-center text-[1.25rem] leading-none ${tone}`}
     >
       {letter}
     </button>

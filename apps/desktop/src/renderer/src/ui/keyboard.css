@@ -1,0 +1,103 @@
+/*
+ * The on-screen keyboard (`keyboard.tsx`). react-simple-keyboard draws the keys as
+ * `.hg-row > .hg-button` and names each in [data-skbtn]; the look is harakiri's: a key is a raised
+ * cap, every letter the same width, and the shorter lines centred, as a phone or a TV sets them.
+ * Function keys share what a line has left, the space bar most of it.
+ *
+ * The file is layered with the components, so the stage's unlayered focus language (`focus.css`)
+ * still replaces the focus drawn here.
+ */
+@layer components {
+  /* On :root, so the stage's Dock round the board draws its highlight to the caps' shape. */
+  :root {
+    --key-radius: 0.875rem;
+  }
+
+  .hk-board {
+    --key-gap: 0.75rem;
+    /* Raised off the stage's Dock panel (paper at 10%) as well as off bare ink. */
+    --key-cap: color-mix(in oklch, var(--color-paper) 18%, var(--color-ink));
+    --key-cap-quiet: color-mix(in oklch, var(--color-paper) 13%, var(--color-ink));
+    --key-width: calc((100% - 9 * var(--key-gap)) / 10);
+
+    display: block;
+    width: 100%;
+  }
+
+  .hk-board .hg-rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--key-gap);
+  }
+
+  .hk-board .hg-row {
+    display: flex;
+    justify-content: center;
+    gap: var(--key-gap);
+  }
+
+  .hk-board .hg-button {
+    display: flex;
+    flex: 0 0 var(--key-width);
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    height: 4rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--key-radius);
+    background-color: var(--key-cap);
+    color: var(--color-paper);
+    font: inherit;
+    font-size: var(--text-heading);
+    font-weight: 560;
+    line-height: 1;
+    outline: 0.1875rem solid transparent;
+    outline-offset: 0.375rem;
+    transition:
+      transform 260ms var(--ease-curtain),
+      outline-color 160ms linear,
+      background-color 160ms linear,
+      color 160ms linear;
+  }
+
+  .hk-board .hg-functionBtn {
+    flex: 1 1 0;
+    background-color: var(--key-cap-quiet);
+    color: var(--color-paper-dim);
+    font-size: var(--text-body);
+    font-weight: 600;
+  }
+
+  .hk-board .hg-button[data-skbtn="{space}"] {
+    flex-grow: 4;
+  }
+
+  .hk-board .hg-button[data-skbtn="{enter}"] {
+    flex-grow: 2;
+    border: 2px solid;
+    background-color: var(--key-cap);
+    color: var(--color-paper);
+    font-weight: 780;
+  }
+
+  .hk-board .hg-button[data-skbtn="{shift}"][aria-pressed="true"] {
+    color: var(--color-paper);
+  }
+
+  .hk-board .hk-key-glyph {
+    width: 1.5em;
+    height: 1.5em;
+    fill: currentColor;
+  }
+
+  .hk-board .hg-button:focus {
+    outline-color: var(--color-paper);
+    transform: scale(1.06);
+  }
+
+  .hk-board .hg-button:focus-visible {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+  }
+}

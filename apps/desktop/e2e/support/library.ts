@@ -6,9 +6,9 @@ import { ITEMS, spokenTitle } from "./jellyfin";
 import type { Jellyfin, PickedItem, ShownItem } from "./jellyfin";
 
 /** Home's Play, named by the film on its stage. Home never resumes: its Play starts where the film stands. */
-export const heroPlay = /^Play (?<title>.+)$/u;
+export const carouselPlay = /^Play (?<title>.+)$/u;
 
-/** The section around Home's Play, Details and hero bar while the stage holds its film. */
+/** The section around Home's Play, Details and carousel's bar while the stage holds its film. */
 export const stageSection = "Tonight's screening";
 
 export const main = (page: Page, name: string) => page.getByRole("main", { name, exact: true });
@@ -23,7 +23,7 @@ export const openLibrary = async (page: Page): Promise<FocusedControl> => {
   await expect(
     page.getByRole("region", { name: "Recently Added", exact: true }).getByRole("button").first()
   ).toBeVisible({ timeout: 20_000 });
-  const focus = await expectFocus(page, heroPlay, 10_000);
+  const focus = await expectFocus(page, carouselPlay, 10_000);
   expect(focus.route).toBe("/library");
   expect(focus.section).toBe(stageSection);
 
@@ -64,11 +64,11 @@ export const leadContinueWatching = async (
   return { item, shown: await jellyfin.item(item.id) };
 };
 
-/** A segment of the hero bar: named by its film alone, unlike the actions above it. */
+/** A segment of the carousel's bar: named by its film alone, unlike the actions above it. */
 export const filmSegment = /^(?!Play |Details for ).+$/u;
 
 /**
- * From the stage's actions, one `move` down lands on the film on stage in the hero bar, still in
+ * From the stage's actions, one `move` down lands on the film on stage in the carousel's bar, still in
  * tonight's screening; the rows are the move after it.
  */
 export const toFilmBar = async (
@@ -84,7 +84,7 @@ export const toFilmBar = async (
   return focus;
 };
 
-/** From Home: Down through the hero bar to the first Continue Watching card, then Enter, landing on the film page's Resume. */
+/** From Home: Down through the carousel's bar to the first Continue Watching card, then Enter, landing on the film page's Resume. */
 export const openFirstResumed = async (page: Page, shown: ShownItem): Promise<void> => {
   await openLibrary(page);
   await toFilmBar(page);

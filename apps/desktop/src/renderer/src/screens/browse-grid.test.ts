@@ -106,13 +106,50 @@ describe(browseMove, () => {
       move: [allCard(15)],
     },
     {
-      name: "down on a letter is the spatial search's",
+      name: "down on a letter steps to the next letter with titles",
+      from: letterKey("A"),
+      press: "down",
+      move: [letterKey("B")],
+    },
+    {
+      name: "up on a letter steps to the one before with titles, over empty ones",
+      from: letterKey("E"),
+      press: "up",
+      move: [letterKey("B")],
+    },
+    {
+      name: "down on the last letter with titles holds",
       from: letterKey("B"),
       press: "down",
+      move: "stay",
+    },
+    {
+      name: "up from the first letter with titles is the spatial search's",
+      from: letterKey("A"),
+      press: "up",
       move: null,
     },
+    {
+      name: "left on a letter is the spatial search's",
+      from: letterKey("A"),
+      press: "left",
+      move: null,
+    },
+    {
+      name: "down from the top line enters the grid at its first title, never the rail",
+      from: top,
+      press: "down",
+      move: [startedCard(0)],
+    },
+    {
+      name: "down from the cog enters the grid too",
+      from: settingsKey,
+      press: "down",
+      move: [startedCard(0)],
+    },
+    { name: "along the top line is the spatial search's", from: top, press: "right", move: null },
     { name: "nothing focused", from: null, press: "down", move: null },
-    { name: "a key off the grid", from: settingsKey, press: "down", move: null },
+    { name: "a key off the grid", from: "a-play", press: "down", move: null },
   ])("$name", ({ from, press, move }) => {
     expect(browseMove(press, from, grid)).toStrictEqual(move);
   });

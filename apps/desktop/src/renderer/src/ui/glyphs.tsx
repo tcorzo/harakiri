@@ -54,10 +54,11 @@ export const PlayMark = ({ className }: { readonly className?: string }) => (
 );
 
 /** A tick in a ring: what the stage marks a seen title with. */
+// The viewBox stands 4 units clear of the ring all round, so its antialiased edge is never cut.
 export const CheckCircleMark = ({ className = "" }: { readonly className?: string }) => (
   <Mark
-    viewBox="24 24 208 208"
-    className={`inline-block h-[0.85em] w-auto ${className}`}
+    viewBox="20 20 216 216"
+    className={`inline-block h-[0.88em] w-auto ${className}`}
     d="M173.66 98.34a8 8 0 0 1 0 11.32l-56 56a8 8 0 0 1-11.32 0l-24-24a8 8 0 0 1 11.32-11.32L112 148.69l50.34-50.35a8 8 0 0 1 11.32 0M232 128A104 104 0 1 1 128 24a104.11 104.11 0 0 1 104 104m-16 0a88 88 0 1 0-88 88a88.1 88.1 0 0 0 88-88"
   />
 );

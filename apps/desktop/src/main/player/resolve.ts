@@ -7,6 +7,7 @@ import type {
   TranscodeReason,
 } from "@harakiri/jellyfin/generated";
 
+import { runtimeText } from "../../shared/runtime";
 import { mpvTrack, trackTable } from "./tracks";
 import type { PlayMethod, TrackTable } from "./tracks";
 
@@ -172,10 +173,7 @@ const runtime = (ticks: number | null | undefined): string | undefined => {
     return undefined;
   }
 
-  const minutes = Math.round(ticks / 600_000_000);
-  const hours = Math.floor(minutes / 60);
-
-  return hours === 0 ? `${minutes} min` : `${hours} h ${minutes % 60} min`;
+  return runtimeText(Math.round(ticks / 600_000_000));
 };
 
 /** The title and the one-line programme note the player controls show. */

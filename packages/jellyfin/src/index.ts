@@ -35,7 +35,6 @@ export {
 export { imageUrl, type ImageSize } from "./image-url";
 
 export {
-  bySortName,
   continueWatchingQuery,
   creditsQuery,
   filmsQuery,
@@ -43,7 +42,6 @@ export {
   itemQuery,
   latestQuery,
   libraryRootKey,
-  mergeContinue,
   orderSeasons,
   ownEpisodes,
   publicUsersQuery,

@@ -3,15 +3,15 @@ import type { Fidelity, PictureClass, ServerUrl, SoundFormat } from "@harakiri/j
 import type { BaseItemDto, ImageType } from "@harakiri/jellyfin/generated";
 
 import type { SignalState } from "../../../shared/bridge";
+import { runtimeText } from "../../../shared/runtime";
 
 /**
- * One fact in a programme note. Only a fact harakiri changes on its way to the TV or receiver
- * carries a state (mapped, decoded); a native fact is stated bare, so the notes never read as a spec sheet.
+ * One fact in a programme note, stated bare: the notes say what the file is, never what harakiri
+ * does to it on the way out (the screening handoff states that), so they never read as a spec sheet.
  */
 export interface NoteFact {
   /** The whole fact in words: its key, and what assistive tech reads. */
   readonly text: string;
-  readonly state?: Exclude<SignalState, "native">;
   /** How the fact is drawn: the format's own logo where it has one, words for the rest. */
   readonly parts?: readonly NotePart[];
 }
@@ -29,8 +29,11 @@ export type FormatLogo =
 
 export type NotePart = { readonly text: string } | { readonly logo: FormatLogo };
 
-/** The note state for a delivery: native facts carry none. */
-export const markedState = (state: SignalState): NoteFact["state"] =>
+/** A delivery harakiri changes on purpose, which the screening handoff marks. */
+export type MarkedState = Exclude<SignalState, "native">;
+
+/** The handoff's mark for a delivery: a native one carries none. */
+export const markedState = (state: SignalState): MarkedState | undefined =>
   state === "native" ? undefined : state;
 
 export interface ImageRef {
@@ -213,17 +216,13 @@ const partsOf = (segments: readonly (NotePart | null)[]): NotePart[] => {
 
 const fact = (
   words: readonly (string | null)[],
-  delivery: SignalState,
   segments: readonly (NotePart | null)[]
-): NoteFact => {
-  const state = markedState(delivery);
-  const text = words.filter((word) => word !== null).join(" ");
-  const parts = partsOf(segments);
+): NoteFact => ({
+  text: words.filter((word) => word !== null).join(" "),
+  parts: partsOf(segments),
+});
 
-  return state === undefined ? { text, parts } : { text, state, parts };
-};
-
-/** The programme note line: year · runtime · picture · sound; mapped and decoded facts carry their state. */
+/** The programme note line: year · runtime · picture · sound. */
 export const programmeNotes = (
   entry: Entry,
   fidelity: Fidelity | null = entry.fidelity
@@ -235,25 +234,31 @@ export const programmeNotes = (
   }
 
   if (entry.minutes !== null && entry.kind !== "Series") {
-    facts.push({ text: `${entry.minutes} min` });
+    facts.push({ text: runtimeText(entry.minutes) });
   }
 
   if (fidelity !== null) {
     const { picture, sound } = fidelity;
     facts.push(
-      fact([picture.resolution, picture.range], picture.delivery, [
-        picture.resolution === null ? null : { text: picture.resolution },
-        ...drawn(rangeLogos[picture.range], picture.range),
-      ])
+      fact(
+        [picture.resolution, picture.range],
+        [
+          picture.resolution === null ? null : { text: picture.resolution },
+          ...drawn(rangeLogos[picture.range], picture.range),
+        ]
+      )
     );
 
     if (sound !== null) {
       const format = sound.format === "Other" ? sound.codec.toUpperCase() : sound.format;
       facts.push(
-        fact([format, sound.channels], sound.delivery, [
-          ...drawn(soundLogos[sound.format], format),
-          sound.channels === null ? null : { text: sound.channels },
-        ])
+        fact(
+          [format, sound.channels],
+          [
+            ...drawn(soundLogos[sound.format], format),
+            sound.channels === null ? null : { text: sound.channels },
+          ]
+        )
       );
     }
   }

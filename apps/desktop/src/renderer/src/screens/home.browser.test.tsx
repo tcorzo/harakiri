@@ -5,7 +5,7 @@ import { noop } from "es-toolkit";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import type { LauncherStatus, PlayerEvent } from "../../../shared/bridge";
+import type { HarakiriBridge, LauncherStatus, PlayerEvent } from "../../../shared/bridge";
 import {
   continueWatchingQuery,
   featuredQuery,
@@ -32,7 +32,9 @@ import { startSpatial, stopSpatial } from "../test/spatial";
 import { renderStage, stageBridge, stageSession, titleAt } from "../test/stage";
 import { focusFirst } from "../ui/focus";
 import { rootRem } from "../ui/marks";
-import { heroBarKey, heroFilmKey, homeLayout, homeRowIds } from "./home";
+import { carouselHoldMs, carouselSettleMs } from "./carousel";
+import { subtitlesKey } from "./film";
+import { carouselBarKey, carouselFilmKey, homeLayout, homeRowIds } from "./home";
 
 const range = (from: number, count: number): number[] =>
   Array.from({ length: count }, (_, at) => from + at);
@@ -94,11 +96,59 @@ const rowNames = (): (string | null)[] =>
     .elements()
     .map((region) => region.getAttribute("aria-label"));
 
+/** Whether the focused element sits wholly inside the viewport. */
+const onScreen = (): boolean => {
+  const { top, bottom } = document.activeElement?.getBoundingClientRect() ?? {
+    top: -1,
+    bottom: -1,
+  };
+
+  return top >= 0 && bottom <= window.innerHeight;
+};
+
 const settle = async (ms: number): Promise<void> => {
   // oxlint-disable-next-line promise/avoid-new -- setTimeout has no promise form in the DOM lib
   await new Promise<void>((resolve) => {
     setTimeout(resolve, ms);
   });
+};
+
+/** A player that plays at once and hands its events to `listeners`. */
+const listeningPlayer = (
+  listeners: ((event: PlayerEvent) => void)[]
+): HarakiriBridge["player"] => ({
+  ...stageBridge.player,
+  prepare: async () =>
+    await Promise.resolve({ facts: [], downgrades: [], transcodeReasons: [], unreadable: false }),
+  play: async () => {
+    await Promise.resolve();
+  },
+  stop: async () => {
+    await Promise.resolve();
+  },
+  onEvent: (listener) => {
+    listeners.push(listener);
+
+    return noop;
+  },
+});
+
+/** The owner stops the screening halfway through. */
+const stopScreening = (
+  listeners: readonly ((event: PlayerEvent) => void)[],
+  itemId: string
+): void => {
+  for (const listener of listeners) {
+    listener({
+      phase: "stopped",
+      itemId,
+      positionTicks: 36_000_000_000,
+      facts: [],
+      downgrades: [],
+      transcodeReasons: [],
+      unreadable: false,
+    });
+  }
 };
 
 describe("Home", () => {
@@ -141,10 +191,10 @@ describe("Home", () => {
       { from: destinationKey("shows"), press: ["right"], lands: settingsKey },
       { from: playKey, press: ["left"], lands: playKey },
       { from: detailsKey, press: ["right"], lands: detailsKey },
-      { from: playKey, press: ["down"], lands: heroFilmKey(0) },
-      { from: heroFilmKey(0), press: ["down"], lands: resumeCard(firstResume) },
-      { from: resumeCard(firstResume), press: ["up"], lands: heroFilmKey(0) },
-      { from: heroFilmKey(0), press: ["up"], lands: playKey },
+      { from: playKey, press: ["down"], lands: carouselFilmKey(0) },
+      { from: carouselFilmKey(0), press: ["down"], lands: resumeCard(firstResume) },
+      { from: resumeCard(firstResume), press: ["up"], lands: carouselFilmKey(0) },
+      { from: carouselFilmKey(0), press: ["up"], lands: playKey },
     ]);
   });
 
@@ -155,7 +205,10 @@ describe("Home", () => {
     await userEvent.keyboard("{Enter}");
 
     await expect.poll(() => router.state.location.pathname).toBe(`/screening/${idOf(onStage)}`);
-    expect(router.state.location.search).toMatchObject({ start: 18_000_000_000, after: "title" });
+    expect(router.state.location.search).toMatchObject({
+      start: 18_000_000_000,
+      titleOver: "home",
+    });
   });
 
   it("leaves the screening for the title page, and one Back from it lands on Home", async () => {
@@ -164,47 +217,14 @@ describe("Home", () => {
     const { router } = await renderStage({
       at: destinationPath.home,
       seed: seedHome(library),
-      bridge: {
-        player: {
-          ...stageBridge.player,
-          prepare: async () =>
-            await Promise.resolve({
-              facts: [],
-              downgrades: [],
-              transcodeReasons: [],
-              unreadable: false,
-            }),
-          play: async () => {
-            await Promise.resolve();
-          },
-          stop: async () => {
-            await Promise.resolve();
-          },
-          onEvent: (listener) => {
-            listeners.push(listener);
-
-            return noop;
-          },
-        },
-      },
+      bridge: { player: listeningPlayer(listeners) },
     });
 
     await expect.poll(getCurrentFocusKey).toBe(playKey);
     await userEvent.keyboard("{Enter}");
     await expect.poll(() => router.state.location.pathname).toBe(`/screening/${idOf(onStage)}`);
     await expect.poll(() => listeners.length).toBe(1);
-
-    for (const listener of listeners) {
-      listener({
-        phase: "stopped",
-        itemId: idOf(onStage),
-        positionTicks: 36_000_000_000,
-        facts: [],
-        downgrades: [],
-        transcodeReasons: [],
-        unreadable: false,
-      });
-    }
+    stopScreening(listeners, idOf(onStage));
 
     await expect.poll(() => router.state.location.pathname).toBe(titleAt(idOf(onStage)));
     expect({ ...router.state.location.search }).toStrictEqual({ from: "home" });
@@ -216,6 +236,63 @@ describe("Home", () => {
 
     await expect.poll(() => router.state.location.pathname).toBe(destinationPath.home);
   });
+
+  it("opens the title page after a screening on Play, not where an earlier visit left it", async () => {
+    const listeners: ((event: PlayerEvent) => void)[] = [];
+
+    // On stage, with a file whose subtitles the page offers.
+    const filed = { ...onStage, MediaSources: [{ MediaStreams: [] }] };
+
+    const { router } = await renderStage({
+      at: destinationPath.home,
+      seed: seedHome({ ...library, featured: [filed, ...library.featured.slice(1)] }),
+      bridge: { player: listeningPlayer(listeners) },
+    });
+
+    await expect.poll(() => focusFirst(detailsKey)).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => router.state.location.pathname).toBe(titleAt(idOf(onStage)));
+    await expect.poll(() => focusFirst(subtitlesKey)).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => router.state.location.pathname).toBe(destinationPath.home);
+
+    await expect.poll(() => focusFirst(playKey)).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => router.state.location.pathname).toBe(`/screening/${idOf(onStage)}`);
+    await expect.poll(() => listeners.length).toBe(1);
+    stopScreening(listeners, idOf(onStage));
+
+    await expect.poll(() => router.state.location.pathname).toBe(titleAt(idOf(onStage)));
+    await expect.element(page.getByRole("button", { name: /^Subtitles/u })).toBeVisible();
+    // Past the page's arrival, which waits for its key a frame at a time.
+    await settle(300);
+    expect(getCurrentFocusKey()).toBe(playKey);
+  });
+
+  it(
+    "ignores Details pressed just as the next film takes the stage, then opens that film",
+    { timeout: carouselHoldMs + 10_000 },
+    async () => {
+      const { router } = await renderStage({ at: destinationPath.home, seed: seedHome(library) });
+
+      await expect.poll(() => focusFirst(detailsKey)).toBe(true);
+      // The next film takes the stage on its own once the first has held it.
+      await expect
+        .element(page.getByRole("button", { name: "Details for Film 2" }), {
+          timeout: carouselHoldMs + 2000,
+        })
+        .toHaveFocus();
+      await userEvent.keyboard("{Enter}");
+      await settle(200);
+
+      expect(router.state.location.pathname).toBe(destinationPath.home);
+
+      await settle(carouselSettleMs);
+      await userEvent.keyboard("{Enter}");
+
+      await expect.poll(() => router.state.location.pathname).toBe(titleAt(idOf(rawFilm(2))));
+    }
+  );
 
   it("lands on Play when the card a title was opened from has left its row", async () => {
     const { router, queryClient } = await renderStage({
@@ -234,7 +311,7 @@ describe("Home", () => {
 
     await expect.poll(() => router.state.location.pathname).toBe(destinationPath.home);
     await expect.poll(getCurrentFocusKey).toBe(playKey);
-    await expectPaths([{ from: playKey, press: ["down"], lands: heroFilmKey(0) }]);
+    await expectPaths([{ from: playKey, press: ["down"], lands: carouselFilmKey(0) }]);
   });
 
   it("returns to a card deep in a long row", async () => {
@@ -271,7 +348,7 @@ describe("Home", () => {
     await expect.poll(getCurrentFocusKey).toBe(playKey);
     await expect.element(page.getByRole("region", { name: "Movies" })).toBeInTheDocument();
 
-    expect(doesFocusableExist(heroBarKey)).toBe(false);
+    expect(doesFocusableExist(carouselBarKey)).toBe(false);
     expect(rowNames()).not.toContain("Continue Watching");
     await expectPaths([{ from: playKey, press: ["down"], lands: recentCard(firstRecent) }]);
   });
@@ -288,6 +365,32 @@ describe("Home", () => {
     await expect.poll(getCurrentFocusKey).toBe(destinationKey("home"));
     await expectPaths([
       { from: destinationKey("home"), press: ["down"], lands: showCard(firstShow) },
+    ]);
+  });
+
+  it("keeps the focused card on screen while a held d-pad moves faster than the glide", async () => {
+    await renderStage({ at: destinationPath.home, seed: seedHome(library) });
+    await expect.poll(getCurrentFocusKey).toBe(playKey);
+    // The hold enters the first row, and the next repeat follows 120 ms later, mid-glide.
+    focusFirst(resumeCard(firstResume));
+    await settle(120);
+
+    const seen: { key: string; onScreen: boolean }[] = [];
+
+    // A held d-pad repeats a row every 120 ms (packages/input's gamepad timing).
+    for (const _ of range(0, 3)) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each repeat lands before the next
+      await userEvent.keyboard("{ArrowDown}");
+      // Read at once: the rows must have moved by the time focus has.
+      seen.push({ key: getCurrentFocusKey(), onScreen: onScreen() });
+      // oxlint-disable-next-line eslint/no-await-in-loop -- as above
+      await settle(120);
+    }
+
+    expect(seen).toStrictEqual([
+      { key: recentCard(firstRecent), onScreen: true },
+      { key: showCard(firstShow), onScreen: true },
+      { key: filmCard(firstFilm), onScreen: true },
     ]);
   });
 

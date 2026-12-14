@@ -28,6 +28,7 @@
     "es-toolkit": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "react-simple-keyboard": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:",
     "zustand": "catalog:"

@@ -1,13 +1,11 @@
 import { FocusContext, useFocusable } from "@noriginmedia/norigin-spatial-navigation";
 import { noop } from "es-toolkit";
 import { createContext, use, useCallback, useEffect, useRef } from "react";
-import type { ComponentProps, ReactNode, RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 
 import { useActionHandler, useNavigationGuard } from "../input/handlers";
 import { ShelfHead } from "../shelf/rows";
-import { ListAction } from "./actions";
 import { holdFocusWithin } from "./focus";
-import { SectionHead } from "./marks";
 
 /** Runs a row's press: closing rows play the exit first; every press is dropped once it leaves. */
 type Answer = (then: () => void, closes: boolean) => void;
@@ -133,61 +131,9 @@ const Dim = ({ ref }: { readonly ref: RefObject<HTMLDivElement | null> }) => (
 );
 
 /**
- * A raised panel from the right over a dimmed house, headed with the boxed section head; the exit
- * sheet asks with it. Its owner focuses a row once it mounts. Its rows
- * are `SheetAction`s, so it can exit before it closes.
- */
-export const Sheet = ({ title, focusKey, onClose, children }: SheetProps) => {
-  const { panelRef, boundary, dimRef, answer } = useSheet(focusKey, onClose);
-
-  return (
-    <>
-      <Dim ref={dimRef} />
-      <FocusContext.Provider value={boundary}>
-        <section
-          ref={panelRef}
-          aria-label={title}
-          className="bg-ink-raised pr-safe-x py-safe-y animate-wings-in absolute inset-y-0 right-0 z-20 flex w-[46rem] flex-col gap-6 pl-12 shadow-[-1.5rem_0_4rem_var(--color-shade)]"
-        >
-          <SectionHead cue>{title}</SectionHead>
-          {/* Rows keep their height and scroll when a list outgrows the sheet; the padding clears the focus ring. */}
-          <div className="-mx-3 flex flex-col overflow-hidden px-3 py-3 *:shrink-0 *:scroll-my-3">
-            <AnswerContext value={answer}>{children}</AnswerContext>
-          </div>
-        </section>
-      </FocusContext.Provider>
-    </>
-  );
-};
-
-/**
- * A sheet row. Its press runs `then`; a row that `closes` (the default) plays the sheet's exit
- * first. Once the sheet is leaving, no row answers.
- */
-export const SheetAction = ({
-  then,
-  closes = true,
-  ...props
-}: Omit<ComponentProps<typeof ListAction>, "onPress"> & {
-  readonly then: () => void;
-  readonly closes?: boolean;
-}) => {
-  const answer = use(AnswerContext);
-
-  return (
-    <ListAction
-      {...props}
-      onPress={() => {
-        answer(then, closes);
-      }}
-    />
-  );
-};
-
-/**
- * The stage's side sheet, a2's: narrower, headed with the shelf's head, and its rows `SheetLine`s
- * on one Dock, so a single paper highlight slides between them. It dims the house only when `dim`
- * asks; a2's season sheet leaves the page as it is.
+ * The stage's side sheet, headed with the shelf's head, and its rows `SheetLine`s on one Dock, so a
+ * single paper highlight slides between them. It dims the house only when `dim` asks; the season
+ * sheet leaves the page as it is. Its owner focuses a row once it mounts.
  */
 export const StageSheet = ({
   title,
@@ -218,9 +164,9 @@ export const StageSheet = ({
 };
 
 /**
- * A stage sheet's row: a Dock line, a finer line than the list's 4.5rem, so twelve seasons and
- * Specials stand in one sheet. `current` is the choice showing, set in full paper. Its press runs
- * `then` as `SheetAction`'s does.
+ * A stage sheet's row: a Dock line, fine enough that twelve seasons and Specials stand in one
+ * sheet. `current` is the choice showing, set in full paper. Its press runs `then`; a row that
+ * `closes` (the default) plays the sheet's exit first. Once the sheet is leaving, no row answers.
  */
 export const SheetLine = ({
   focusKey,
@@ -269,3 +215,19 @@ export const SheetLine = ({
     </button>
   );
 };
+
+/** A sheet line's words: its name, and under it what choosing it means. */
+export const SheetChoice = ({
+  name,
+  detail,
+}: {
+  readonly name: string;
+  readonly detail?: ReactNode;
+}) => (
+  <span className="flex min-w-0 flex-col py-2">
+    <span className="truncate text-[1.875rem]/[1.15] font-[540]">{name}</span>
+    {detail === undefined ? null : (
+      <span className="truncate text-[1.5rem]/[1.3] font-[560] opacity-80">{detail}</span>
+    )}
+  </span>
+);

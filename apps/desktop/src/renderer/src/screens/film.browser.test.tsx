@@ -80,8 +80,9 @@ describe("the film page", () => {
 
     await expect.element(page.getByText("4K Dolby Vision", { exact: true })).toBeInTheDocument();
     await expect.element(page.getByText("TrueHD Atmos 7.1", { exact: true })).toBeInTheDocument();
-    // harakiri maps Dolby Vision to HDR10, so the picture says so; the bitstreamed sound does not.
-    await expect.element(page.getByText("mapped", { exact: true })).toBeInTheDocument();
+    // harakiri maps Dolby Vision to HDR10, but the notes say only what the file is: the screening
+    // handoff is where the signal path is stated.
+    expect(page.getByText("mapped", { exact: true }).elements()).toStrictEqual([]);
   });
 
   it("arrives on Resume, which keeps its line and goes up to the destination it came from", async () => {

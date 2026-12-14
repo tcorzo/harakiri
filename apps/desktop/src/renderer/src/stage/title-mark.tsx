@@ -3,7 +3,7 @@ import type { ServerUrl } from "@harakiri/jellyfin";
 import { imageUrl } from "../data/entry";
 import type { Entry, ImageRef } from "../data/entry";
 
-/** The title logo's URL, sized for the stage (larger while the hero holds it) or for a page. */
+/** The title logo's URL, sized for the stage (larger while the carousel holds it) or for a page. */
 const titleLogoUrl = (server: ServerUrl, logo: ImageRef, staged: boolean): string =>
   imageUrl(
     server,
@@ -13,15 +13,15 @@ const titleLogoUrl = (server: ServerUrl, logo: ImageRef, staged: boolean): strin
 
 /**
  * How large the title is set:
- * - `hero`: Home while the carousel holds a film, centred and largest.
+ * - `carousel`: Home while the carousel holds a film, centred and largest.
  * - `page`: a film's page.
  * - `compact`: Home over its rows, and a series' page.
  * - `slim`: over a grid, where the title follows focus: one fixed line, so nothing under it moves.
  */
-export type TitleMarkSize = "hero" | "page" | "compact" | "slim";
+export type TitleMarkSize = "carousel" | "page" | "compact" | "slim";
 
 interface Look {
-  /** The logo is fetched at the hero's larger width. */
+  /** The logo is fetched at the carousel's larger width. */
   readonly staged: boolean;
   readonly frame: string;
   readonly logo: string;
@@ -30,7 +30,7 @@ interface Look {
 }
 
 const looks: Record<TitleMarkSize, Look> = {
-  hero: {
+  carousel: {
     staged: true,
     frame: "m-0",
     logo: "object-bottom max-h-[17rem] max-w-[43vw]",

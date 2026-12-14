@@ -11,7 +11,7 @@ import { sessionQuery, signedIn } from "../data/session";
 import type { SignedIn } from "../data/session";
 import { createAppRouter } from "../router";
 import { titlePath } from "../stage/destinations";
-import { useReturns } from "../stage/returns";
+import { resetReturns } from "../stage/returns";
 import { installBridge, unstubbedBridge } from "./bridge";
 
 /** An invented session on a server that does not exist: every query a test reads, it seeds. */
@@ -68,7 +68,7 @@ export const renderStage = async ({
 }> => {
   installBridge({ ...stageBridge, ...bridge });
 
-  useReturns.setState(useReturns.getInitialState(), true);
+  resetReturns();
 
   const requests: string[] = [];
 

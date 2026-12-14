@@ -2,11 +2,12 @@ import type { Direction } from "@harakiri/input";
 import { describe, expect, it } from "vitest";
 
 import { toEntry } from "../data/entry";
+import type { Entry } from "../data/entry";
 import { shelfCardKey } from "../shelf/keys";
 import { playKey } from "../stage/destinations";
 import type { Move } from "../stage/moves";
 import { idOf, rawEpisode, rawSeason, rawSeries } from "../test/items";
-import { askedStill, openingSeason, seasonRowId, selectKey, seriesMove } from "./series";
+import { seasonRowId, selectKey, seriesArrival, seriesMove } from "./series";
 import type { SeriesPlace } from "./series";
 
 const series = rawSeries(1);
@@ -49,40 +50,61 @@ describe(seriesMove, () => {
   });
 });
 
-describe(openingSeason, () => {
-  it("opens on the season holding the still it arrives on", () => {
-    expect(openingSeason(seasons, still(season2), null)).toBe(season2);
-  });
+describe(seriesArrival, () => {
+  const other = toEntry(rawEpisode(rawSeason(rawSeries(2), 2), 1));
+  const seriesId = idOf(series);
 
-  it("opens on Next up's season when it arrives on Play", () => {
-    expect(openingSeason(seasons, playKey, s2e1)).toBe(season2);
-  });
-
-  it("opens on the first season with nothing to go on", () => {
-    expect(openingSeason(seasons, undefined, null)).toBe(season1);
-  });
-
-  it("ignores a still of a season the series does not have", () => {
-    expect(openingSeason(seasons, shelfCardKey("season-gone", s2e1.id), null)).toBe(season1);
-  });
-});
-
-describe(askedStill, () => {
-  it("is the episode's still in its season, a special in Specials", () => {
-    expect(askedStill(seasons, idOf(series), special)).toBe(still(specials, special.id));
-  });
-
-  it("is nothing for a lookup that failed", () => {
-    expect(askedStill(seasons, idOf(series), null)).toBeUndefined();
-  });
-
-  it("is nothing for an item that is not an episode", () => {
-    expect(askedStill(seasons, idOf(series), season2)).toBeUndefined();
-  });
-
-  it("is nothing for another series' episode", () => {
-    const other = toEntry(rawEpisode(rawSeason(rawSeries(2), 2), 1));
-
-    expect(askedStill(seasons, idOf(series), other)).toBeUndefined();
+  it.each<
+    [
+      string,
+      {
+        readonly left?: string;
+        readonly asked?: Entry;
+        readonly next?: Entry;
+        readonly seasons?: readonly Entry[];
+      },
+      string | undefined,
+      Entry | undefined,
+    ]
+  >([
+    ["the still it was left on, in its season", { left: still(season2) }, still(season2), season2],
+    [
+      "where it was left, over the episode asked for",
+      { left: still(season2), asked: special },
+      still(season2),
+      season2,
+    ],
+    [
+      "Play, where it was left, in Next up's season",
+      { left: playKey, next: s2e1 },
+      playKey,
+      season2,
+    ],
+    [
+      "the episode asked for, a special in Specials",
+      { asked: special, next: s2e1 },
+      still(specials, special.id),
+      specials,
+    ],
+    ["Next up's season when no episode was asked for", { next: s2e1 }, undefined, season2],
+    [
+      "Next up's season for an item that is not an episode",
+      { asked: season2, next: s2e1 },
+      undefined,
+      season2,
+    ],
+    ["the first season for another series' episode", { asked: other }, undefined, season1],
+    [
+      "the first season for a still of a season the series does not have",
+      { left: shelfCardKey("season-gone", s2e1.id) },
+      shelfCardKey("season-gone", s2e1.id),
+      season1,
+    ],
+    ["no season for a series without any", { seasons: [], next: s2e1 }, undefined, undefined],
+  ])("%s", (_name, { left, asked, next = null, seasons: listed = seasons }, key, season) => {
+    expect(seriesArrival({ seriesId, seasons: listed, next, left, asked })).toStrictEqual({
+      key,
+      season,
+    });
   });
 });

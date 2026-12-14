@@ -11,7 +11,7 @@ import { match } from "ts-pattern";
 
 import { useActionHandler } from "../input/handlers";
 import { shelfCardKey, shelfRowKey } from "../shelf/keys";
-import { focusFirst } from "../ui/focus";
+import { currentFocusKey, focusFirst } from "../ui/focus";
 import { useFocusLit } from "../ui/focus-lit";
 import { backMove } from "./back";
 import type { BackPlace } from "./back";
@@ -108,9 +108,9 @@ export const StageLayout = () => {
         returns.forgetTitle(going.title);
       }
 
-      const key = getCurrentFocusKey();
+      const key = currentFocusKey();
 
-      if (left === null || !key) {
+      if (left === null || key === null) {
         return;
       }
 
@@ -144,7 +144,7 @@ export const StageLayout = () => {
     const pressed: BackPlace =
       place.route === "title"
         ? { ...place, canGoBack: router.history.canGoBack() }
-        : { ...place, focusKey: getCurrentFocusKey() || null };
+        : { ...place, focusKey: currentFocusKey() };
 
     match(backMove(pressed))
       .with({ do: "history-back" }, () => {
@@ -171,7 +171,8 @@ export const StageLayout = () => {
         focusFirst(key, destinationKey(current));
       })
       .with({ do: "leave" }, () => {
-        setLeaving(getCurrentFocusKey());
+        // With no focus to go back to, Stay returns to the destination on the top line.
+        setLeaving(currentFocusKey() ?? destinationKey(current));
       })
       .exhaustive();
   });

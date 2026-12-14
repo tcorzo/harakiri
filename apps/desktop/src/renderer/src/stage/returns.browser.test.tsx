@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 
 import { startSpatial, stopSpatial } from "../test/spatial";
-import { useArrival, useReturns, useTitleArrival } from "./returns";
+import { resetReturns, useArrival, useReturns, useTitleArrival } from "./returns";
 
 const Card = ({ focusKey = "a-card|late|1" }: { readonly focusKey?: string }) => {
   const { ref } = useFocusable<object, HTMLButtonElement>({ focusKey });
@@ -65,7 +65,7 @@ describe(useArrival, () => {
 
   afterEach(() => {
     stopSpatial();
-    useReturns.setState(useReturns.getInitialState(), true);
+    resetReturns();
   });
 
   it("waits for a key that mounts late", async () => {
@@ -82,7 +82,7 @@ describe(useTitleArrival, () => {
 
   afterEach(() => {
     stopSpatial();
-    useReturns.setState(useReturns.getInitialState(), true);
+    resetReturns();
   });
 
   it("waits for the key the title page was left on", async () => {

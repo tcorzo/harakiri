@@ -9,7 +9,7 @@ import { cardName, expect, expectFocus, focusRoute, test } from "./support/harak
 import { publicInfo, serverEntryName } from "./support/jellyfin";
 import type { Jellyfin } from "./support/jellyfin";
 import { arrowKeys, focusField, keysFor, typeOnScreen } from "./support/keyboard";
-import { heroPlay, openSettings } from "./support/library";
+import { carouselPlay, openSettings } from "./support/library";
 import { deadAddress, reply, stubServer } from "./support/stub";
 import type { Stub } from "./support/stub";
 
@@ -18,7 +18,7 @@ const main = (page: Page, name: string) => page.getByRole("main", { name, exact:
 /** Lands on the library: Play focused on tonight's film, and Recently Added opening on the server's newest title. */
 const expectLibrary = async (page: Page, jellyfin: Jellyfin): Promise<void> => {
   await expect(main(page, "Library")).toBeVisible({ timeout: 20_000 });
-  const focus = await expectFocus(page, heroPlay, 10_000);
+  const focus = await expectFocus(page, carouselPlay, 10_000);
   expect(focus.route).toBe("/library");
   const [newest] = await jellyfin.latest();
 
@@ -344,7 +344,7 @@ test.describe("with the server answering discovery on loopback", { tag: "@host" 
     await first.app.close();
     ({ page } = await launch());
     await expect(main(page, "Library")).toBeVisible({ timeout: 20_000 });
-    expect(await focusRoute(page, heroPlay, 10_000)).toBe("/library");
+    expect(await focusRoute(page, carouselPlay, 10_000)).toBe("/library");
     await expect(main(page, "Welcome")).toHaveCount(0);
     await expectStoredSession(page, backend, userDataDir, account.userId);
   });
@@ -398,9 +398,7 @@ test.describe("with no server answering discovery", () => {
     await signInOnScreen(page, backend);
     await expectLibrary(page, jellyfin);
 
-    await page.keyboard.press("ArrowUp");
-    await expectFocus(page, "Settings");
-    await page.keyboard.press("Enter");
+    await openSettings(page);
     await expectFocus(page, "Sign out");
     await page.keyboard.press("ArrowDown");
     await expectFocus(page, "Change server");
