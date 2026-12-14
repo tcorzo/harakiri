@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -24,7 +24,9 @@ const tempDir = (): string => {
 /** A copy of the built bundle, as `resources/mpv/` holds it in the AppImage. */
 const shippedCopy = (): string => {
   const shipped = path.join(tempDir(), "mpv");
-  cpSync(built(), shipped, { recursive: true, verbatimSymlinks: true });
+  // The real directory: a build reached through a symlink would be copied as the link, and these
+  // tests would then break the build itself.
+  cpSync(realpathSync(built()), shipped, { recursive: true, verbatimSymlinks: true });
 
   return shipped;
 };
