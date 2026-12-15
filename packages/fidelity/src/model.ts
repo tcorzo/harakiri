@@ -5,8 +5,10 @@ export type PictureRange = "SDR" | "HDR10" | "HDR10+" | "HLG" | "Dolby Vision";
 
 export interface PictureSource {
   readonly range: PictureRange;
-  /** How the facts name it, e.g. "Dolby Vision" or "Dolby Vision base layer". */
+  /** How the facts name it, e.g. "Dolby Vision" or "HDR10". */
   readonly label: string;
+  /** The file carries a Dolby Vision profile 7 enhancement layer for mpv to compose. */
+  readonly enhancementLayer: boolean;
 }
 
 /**
@@ -69,7 +71,8 @@ export type DowngradeReason =
   | { readonly kind: "outputFailed"; readonly output: string | null }
   | { readonly kind: "rendererFailed"; readonly renderer: Renderer | "none" }
   | { readonly kind: "displaySdr" }
-  | { readonly kind: "scaledDown"; readonly output: Size };
+  | { readonly kind: "scaledDown"; readonly output: Size }
+  | { readonly kind: "enhancementLayerDropped" };
 
 export interface Downgrade {
   readonly leg: "picture" | "sound";
@@ -92,6 +95,11 @@ export type Observation =
   | { readonly kind: "displayTarget"; readonly hdr: boolean }
   /** The size mpv renders to, and the picture's display size (`video-params` dw×dh). */
   | { readonly kind: "outputSize"; readonly output: Size; readonly picture: Size }
+  /**
+   * What mpv did with the Dolby Vision enhancement layer: composed it, dropped it, or split it and
+   * found nothing to compose (an MEL, or an NLQ that is the identity), so nothing was lost.
+   */
+  | { readonly kind: "enhancementLayer"; readonly layer: "applied" | "dropped" | "none" }
   /** The owner chose another sound track, or none. */
   | { readonly kind: "soundTrack"; readonly sound: SoundSource | null };
 

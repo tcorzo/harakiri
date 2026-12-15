@@ -4,7 +4,8 @@ import type { AudioOutput } from "@harakiri/fidelity";
 import { ServerUrl } from "@harakiri/jellyfin";
 import { describe, expect, it } from "vitest";
 
-import { playbackInfo } from "./fixtures/load";
+import { fileStreams } from "./fidelity-input";
+import { mediaSource, playbackInfo } from "./fixtures/load";
 import type { FixtureName } from "./fixtures/load";
 import { startingFidelity } from "./playback";
 import { resolve } from "./resolve";
@@ -44,6 +45,19 @@ describe("fidelity input", () => {
     expect(viewOf("dv-hdr10-truehd-atmos", DV_TRUEHD, receiver).facts[1]).toStrictEqual({
       text: "AC3 bitstream",
       state: "native",
+    });
+  });
+
+  it("a Dolby Vision 7 file is named Dolby Vision and expected to carry its enhancement layer", () => {
+    expect(fileStreams(mediaSource("dv7-el-dtshd"), undefined).picture).toStrictEqual({
+      range: "Dolby Vision",
+      label: "Dolby Vision",
+      enhancementLayer: true,
+    });
+    expect(fileStreams(mediaSource("dv-hdr10-truehd-atmos"), undefined).picture).toStrictEqual({
+      range: "Dolby Vision",
+      label: "Dolby Vision",
+      enhancementLayer: false,
     });
   });
 

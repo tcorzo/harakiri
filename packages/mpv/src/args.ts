@@ -59,6 +59,9 @@ export const buildPlaybackArgs = (config: PlaybackConfig = {}): string[] => {
     ["input-gamepad", flag(config.gamepad ?? true)],
     // After a failed load, the ytdl hook starts yt-dlp with the URL, `api_key=` and all, in argv.
     ["ytdl", "no"],
+    // Lists a Dolby Vision enhancement layer in `track-list`, so the watcher can tell whether mpv
+    // found one to compose.
+    ["show-dependent-tracks", "yes"],
   ];
 
   if (passthrough !== "none") {

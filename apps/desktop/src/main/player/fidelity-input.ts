@@ -24,10 +24,8 @@ const CARRIAGE: Readonly<Record<SoundFormat, SoundCarriage>> = {
 
 export const pictureSource = (picture: PictureClass): PictureSource => ({
   range: picture.range,
-  label:
-    picture.range === "Dolby Vision" && picture.playback === "base-layer-only"
-      ? "Dolby Vision base layer"
-      : picture.range,
+  label: picture.range,
+  enhancementLayer: picture.range === "Dolby Vision" && picture.enhancementLayer,
 });
 
 export const soundSource = (sound: SoundClass): SoundSource => ({
@@ -113,7 +111,9 @@ export const deliveryOf = (resolution: Resolution, file: FileStreams): Delivery 
     kind: "transcode",
     reasons: resolution.transcodeReasons,
     picture:
-      !copiesPicture && encodedVideo === "h264" ? { range: "SDR", label: "SDR" } : file.picture,
+      !copiesPicture && encodedVideo === "h264"
+        ? { range: "SDR", label: "SDR", enhancementLayer: false }
+        : file.picture,
     sound: copiesSound ? file.sound : encodedSound(encodedAudio),
   };
 };

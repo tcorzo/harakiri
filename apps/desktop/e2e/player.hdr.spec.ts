@@ -114,3 +114,25 @@ for (const { name, criteria, colormatrix, signal, rpuApplied } of cases) {
     expect(/reshap/iu.test(passes)).toBe(rpuApplied);
   });
 }
+
+// The corpus file is a single frame. The watcher says the enhancement layer is applied on the
+// first sample whose pass list holds the composing pass, and keeps looking until then. On the
+// guest's SDR output the fact reads tone-mapped to SDR.
+test("Dolby Vision profile 7 reports its enhancement layer as applied", async ({
+  launch,
+  jellyfin,
+  preserveUserData,
+}) => {
+  const item = await jellyfin.pickItem(ITEMS.dvP7Fel);
+  await preserveUserData(item.id);
+  const { page } = await launch();
+  await recordPlayerEvents(page);
+
+  await play(page, { itemId: item.id, mediaSourceId: item.mediaSourceId, startPositionTicks: 0 });
+
+  const applied = await playerEventUntil(page, (event) =>
+    joinFacts(event.facts).startsWith("Dolby Vision with its enhancement layer tone-mapped to SDR")
+  );
+
+  expect(applied.downgrades.map((d) => d.reason.kind)).not.toContain("enhancementLayerDropped");
+});

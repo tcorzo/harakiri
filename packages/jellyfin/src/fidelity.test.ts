@@ -46,8 +46,8 @@ describe("programme notes and signal path for every census fixture class (real d
     ],
     [
       dv7FelTruehd,
-      "4K Dolby Vision (base layer) · TrueHD 5.1",
-      "Dolby Vision base layer mapped to HDR10 · TrueHD bitstream",
+      "4K Dolby Vision · TrueHD 5.1",
+      "Dolby Vision mapped to HDR10 · TrueHD bitstream",
     ],
     [dv5Eac3, "4K Dolby Vision · E-AC3 5.1", "Dolby Vision mapped to HDR10 · E-AC3 bitstream"],
     [dv8Mp4Eac3, "4K Dolby Vision · E-AC3 5.1", "Dolby Vision mapped to HDR10 · E-AC3 bitstream"],
@@ -82,7 +82,7 @@ describe(classifyFidelity, () => {
         profile: 8,
         compatibility: "HDR10",
         hdr10Plus: true,
-        playback: "complete",
+        enhancementLayer: false,
       },
       sound: {
         format: "TrueHD Atmos",
@@ -100,7 +100,7 @@ describe(classifyFidelity, () => {
     });
   });
 
-  it("DV 7 with an enhancement layer plays the base layer only", () => {
+  it("DV 7 with an enhancement layer is marked as carrying it", () => {
     expect(classifyFidelity(dv7FelTruehd)?.picture).toStrictEqual({
       range: "Dolby Vision",
       resolution: "4K",
@@ -108,7 +108,7 @@ describe(classifyFidelity, () => {
       profile: 7,
       compatibility: "HDR10",
       hdr10Plus: false,
-      playback: "base-layer-only",
+      enhancementLayer: true,
     });
   });
 

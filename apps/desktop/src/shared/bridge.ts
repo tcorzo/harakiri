@@ -109,6 +109,7 @@ const DowngradeReason = z.discriminatedUnion("kind", [
     kind: z.literal("scaledDown"),
     output: z.object({ width: z.number(), height: z.number() }),
   }),
+  z.object({ kind: z.literal("enhancementLayerDropped") }),
 ]) satisfies z.ZodType<FidelityDowngrade["reason"]>;
 
 export const Downgrade = z.object({

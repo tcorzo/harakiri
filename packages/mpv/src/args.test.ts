@@ -12,6 +12,7 @@ describe(buildPlaybackArgs, () => {
       "--fullscreen=yes",
       "--input-gamepad=yes",
       "--ytdl=no",
+      "--show-dependent-tracks=yes",
       "--audio-spdif=ac3,eac3,dts-hd,truehd",
     ]);
   });
@@ -34,6 +35,7 @@ describe(buildPlaybackArgs, () => {
       "--fullscreen=no",
       "--input-gamepad=no",
       "--ytdl=no",
+      "--show-dependent-tracks=yes",
       "--audio-spdif=eac3,truehd,dts-hd",
       "--audio-device=pipewire/alsa_output.hdmi-stereo",
     ]);

@@ -240,6 +240,12 @@ export const ITEMS = {
     types: ["Episode"],
     video: { dvProfile: 5 },
   },
+  dvP7Fel: {
+    label: "a Dolby Vision profile 7 film with an enhancement layer",
+    corpus: ["fate-dv-p7-fel"],
+    types: ["Movie"],
+    video: { dvProfile: 7 },
+  },
   hdr10: {
     label: "an HDR10 film",
     corpus: ["hdr10-hevc"],
