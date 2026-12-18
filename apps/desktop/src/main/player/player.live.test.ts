@@ -27,6 +27,7 @@ interface Harness {
 const harness: Harness = { userData: "", session: null };
 
 const { play, probe, stop } = createPlayer({
+  keepDisplayAwake: () => (): void => {},
   loadSession: async () => await Promise.resolve(harness.session),
   userData: () => harness.userData,
   extraArgs: () => ["--vo=null", "--ao=null"],

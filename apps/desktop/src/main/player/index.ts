@@ -1,4 +1,4 @@
-import { app } from "electron";
+import { app, powerSaveBlocker } from "electron";
 
 import { env, isE2E } from "../env";
 import { hostSignalling, mpvEnvironment } from "../host";
@@ -22,6 +22,13 @@ const audioOutput = async () => {
 };
 
 export const { prepare, forgetPrepared, play, stop, probe, isPlaying, mpvPid } = createPlayer({
+  keepDisplayAwake: () => {
+    const id = powerSaveBlocker.start("prevent-display-sleep");
+
+    return () => {
+      powerSaveBlocker.stop(id);
+    };
+  },
   loadSession,
   userData: () => app.getPath("userData"),
   extraArgs: e2eMpvArgs,

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Session } from "../../shared/bridge";
 import type { PlayerEvent } from "../../shared/bridge";
+import { appVersion } from "../../shared/identity";
 import { createPlayer } from "./create-player";
 import type { PlayerWiring } from "./create-player";
 import { playbackInfo } from "./fixtures/load";
@@ -46,6 +47,7 @@ const startPlayback = vi.fn<PlayerWiring["startPlayback"]>();
 const send = vi.fn<(event: PlayerEvent) => void>();
 
 const wiring: PlayerWiring = {
+  keepDisplayAwake: () => vi.fn<() => void>(),
   loadSession: async () => await Promise.resolve(session(token)),
   userData: () => "/tmp/harakiri-create-player-test",
   extraArgs: () => [],
@@ -64,6 +66,16 @@ const { forgetPrepared, play, prepare } = createPlayer(wiring);
 
 const preparedFor = () => startPlayback.mock.calls.map((call) => call[3]);
 
+const event = (phase: PlayerEvent["phase"]): PlayerEvent => ({
+  itemId,
+  phase,
+  positionTicks: 0,
+  facts: [],
+  downgrades: [],
+  transcodeReasons: [],
+  unreadable: false,
+});
+
 describe("the player", () => {
   beforeEach(() => {
     vi.useRealTimers();
@@ -73,15 +85,56 @@ describe("the player", () => {
     startPlayback.mockReset().mockResolvedValue(idle);
   });
 
+  it.each(["ended", "stopped", "error"] as const)(
+    "keeps the display awake only while playing until %s",
+    async (terminal) => {
+      const release = vi.fn<() => void>();
+      const keepDisplayAwake = vi.fn<PlayerWiring["keepDisplayAwake"]>(() => release);
+      const player = createPlayer({ ...wiring, keepDisplayAwake });
+      await player.play({ itemId }, send);
+      const emit = startPlayback.mock.calls[0]?.[1];
+      emit?.(event("starting"));
+      expect(keepDisplayAwake).not.toHaveBeenCalled();
+      emit?.(event("playing"));
+      emit?.(event("playing"));
+      expect(keepDisplayAwake).toHaveBeenCalledOnce();
+      emit?.(event("paused"));
+      expect(release).toHaveBeenCalledOnce();
+      emit?.(event("playing"));
+      expect(keepDisplayAwake).toHaveBeenCalledTimes(2);
+      emit?.(event(terminal));
+      expect(release).toHaveBeenCalledTimes(2);
+    }
+  );
+
+  it("releases the display if startup rejects after a playing event", async () => {
+    const release = vi.fn<() => void>();
+    const player = createPlayer({ ...wiring, keepDisplayAwake: () => release });
+    startPlayback.mockImplementationOnce(async (_, emit) => {
+      emit(event("playing"));
+
+      return await Promise.reject(new Error("startup failed"));
+    });
+    await expect(player.play({ itemId }, send)).rejects.toThrow("startup failed");
+    expect(release).toHaveBeenCalledOnce();
+  });
+
   it("is playing from play until mpv exits, so the updater never installs under a film", async () => {
     const exited = Promise.withResolvers<undefined>();
 
+    const release = vi.fn<() => void>();
+
     const player = createPlayer({
       ...wiring,
-      startPlayback: vi.fn<PlayerWiring["startPlayback"]>().mockResolvedValue({
-        ...idle,
-        done: exited.promise,
-      }),
+      keepDisplayAwake: () => release,
+      startPlayback: async (_, emit) => {
+        emit(event("playing"));
+
+        return await Promise.resolve({
+          ...idle,
+          done: exited.promise,
+        });
+      },
     });
 
     expect(player.isPlaying()).toBe(false);
@@ -89,6 +142,7 @@ describe("the player", () => {
     expect(player.isPlaying()).toBe(true);
     exited.resolve(undefined);
     await exited.promise;
+    expect(release).toHaveBeenCalledOnce();
     expect(player.isPlaying()).toBe(false);
   });
 
@@ -173,7 +227,7 @@ describe("the player", () => {
     await prepare({ itemId });
 
     expect(preparePlayback.mock.calls[0]?.[1]).toMatchObject({
-      identity: { client: "harakiri", device: "harakiri desktop", version: "0.1.0" },
+      identity: { client: "harakiri", device: "harakiri desktop", version: appVersion },
     });
   });
 
