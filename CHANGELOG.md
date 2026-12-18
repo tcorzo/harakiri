@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/tcorzo/harakiri/compare/v0.2.0...v0.2.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **desktop:** keep the display awake during video playback ([#74](https://github.com/tcorzo/harakiri/issues/74)) ([000ccf9](https://github.com/tcorzo/harakiri/commit/000ccf9d4058e3c453f1e4768d432a8ffb52d106))
+
 ## [0.2.0](https://github.com/tcorzo/harakiri/compare/v0.1.0...v0.2.0) (2026-12-14)
 
 
