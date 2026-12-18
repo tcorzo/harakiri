@@ -16,6 +16,7 @@ import type { Playback, PlaybackDeps, Prepared } from "./playback";
 
 /** What the player needs from the app and the machine; `index.ts` passes the real ones. */
 export interface PlayerWiring {
+  readonly keepDisplayAwake: () => () => void;
   readonly loadSession: () => Promise<Session | null>;
   /** The app's user data dir, which holds mpv's config dir. */
   readonly userData: () => string;
@@ -158,8 +159,9 @@ export const createPlayer = (wiring: PlayerWiring) => {
   };
 
   /** Forgets a playback once it has finished, unless another has replaced it meanwhile. */
-  const forgetWhenDone = async (playback: Playback): Promise<void> => {
+  const forgetWhenDone = async (playback: Playback, release: () => void): Promise<void> => {
     await playback.done;
+    release();
 
     if (current === playback) {
       current = undefined;
@@ -182,9 +184,31 @@ export const createPlayer = (wiring: PlayerWiring) => {
 
       const playbackDeps = { ...base, audioOutput, hdrSignalling, mpvBinary, mpvEnv };
       const prepared = await takePrepared(request, playbackDeps.session);
-      const playback = await wiring.startPlayback(request, send, playbackDeps, prepared);
-      current = playback;
-      void forgetWhenDone(playback);
+      let release: (() => void) | undefined;
+
+      const releaseDisplay = () => {
+        release?.();
+        release = undefined;
+      };
+
+      const onEvent = (event: PlayerEvent) => {
+        if (event.phase === "playing") {
+          release ??= wiring.keepDisplayAwake();
+        } else {
+          releaseDisplay();
+        }
+
+        send(event);
+      };
+
+      try {
+        const playback = await wiring.startPlayback(request, onEvent, playbackDeps, prepared);
+        current = playback;
+        void forgetWhenDone(playback, releaseDisplay);
+      } catch (error) {
+        releaseDisplay();
+        throw error;
+      }
     });
   };
 
